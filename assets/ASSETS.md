@@ -43,9 +43,10 @@ deterministic and can be regenerated from the committed generator script.
 - `kenney/isometric_vehicles/` — car sprites; scale and placement signal growth.
 - `kenney/toon_characters/` — source sprites for employee portrait medallions.
 - `kenney/portraits/` — 4 employee portraits derived from the toon-character set.
-- `business_plots/` — 9 original diorama compositions (3 businesses × 3 visual
-  tiers) built from the Kenney sprites plus original platform, lighting, scrim
-  and particles.
+- `business_plots/` — 15 original scene compositions (3 businesses × 5 visual
+  tiers) built from the Kenney sprites plus original sky, platform, road,
+  signage, desks, staff placement, lighting and atmosphere. Text is kept out of
+  the scene and placed on a separate plaque in the UI.
 - `ui/frame_ornate.png` — original nine-patch gold frame used on business tiles.
 
 Source pages: [Isometric Buildings](https://kenney.nl/assets/isometric-buildings),

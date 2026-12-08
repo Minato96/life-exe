@@ -17,6 +17,13 @@ The workspace uses a local, approval-free toolchain. Nothing is installed system
 | Godot editor settings | `~/.config/godot/editor_settings-4.7.tres` |
 
 ## Debug APK
+Use the serialized, memory-guarded builder:
+```bash
+tools/build_debug_apk.sh
+```
+It uses `flock` to allow only one build, refuses to run below 3.5 GB available,
+records a peak process-tree RSS report and writes the log under `build/reports/`.
+The underlying command is still:
 ```bash
 export JAVA_HOME="$PWD/.tools/jdk17"
 export ANDROID_HOME="$PWD/.tools/android-sdk"
@@ -58,12 +65,22 @@ Do not commit signing material. A release-configured `Android Release AAB`
 preset is committed with blank keystore fields. `tools/export_release_aab.sh`
 injects a local key temporarily, builds, and restores the preset.
 
+Use the controlled builder:
 ```bash
-# stop emulator first; gradle is memory-heavy
+# stop emulator first; the script refuses if adb sees a device
+LIFE_EXE_RELEASE_PASSWORD=... tools/build_aab.sh
+```
+It serializes, checks headroom, patches `android/build/gradle.properties` to
+`parallel=false`, `workers.max=2`, `jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m`
+and `daemon=false`, records peak RSS, and stops Gradle afterwards. See
+`docs/MEMORY_AND_BUILD_REPORT.md`.
+
+Manual equivalent:
+```bash
 export JAVA_HOME="$PWD/.tools/jdk17"
 export ANDROID_HOME="$PWD/.tools/android-sdk"
 $PWD/.tools/godot/godot --headless --path . --install-android-build-template
-tools/export_release_aab.sh
+LIFE_EXE_RELEASE_PASSWORD=... tools/export_release_aab.sh
 ```
 
 The generated AAB is signed with a **local throwaway verification key**, not the
@@ -81,3 +98,12 @@ producing a valid unsigned bundle at
 `tools/export_release_aab.sh` detects this and signs that bundle with `jarsigner`
 using the injected local verification key. This is a local-only artifact; the
 owner's upload key remains absent.
+
+
+## Resource rules
+- One Godot editor/import and one Android build at a time.
+- Stop the emulator before the Gradle AAB build.
+- Do not run asset conversion concurrently with import or build.
+- Never increase the Gradle heap to work around an OOM; inspect the process tree
+  and `journalctl -k` first.
+- Assets stay at display-sized resolutions (960×640 scenes, 320×320 portraits).

@@ -40,14 +40,14 @@ the Android app.
 
 ## Visual correction: evidence
 Acquired Kenney CC0 isometric buildings, city grounds, vehicles and toon characters;
-composed 9 original 960×640 business dioramas (3 businesses × 3 visual tiers);
-original ornate frame, employee portrait medallions and blueprint backdrop.
+composed 15 original 960×640 business scenes (3 businesses × 5 visual tiers);
+original ornate frame, employee portrait medallions, street props and five-tier growth;
 The Empire screen presents each business as a large illustrated object with:
-- full-bleed diorama, custom island, warm interior bloom, cars, props, particles;
+- full-bleed scene, skyline, road, signage, staff at desks, warm interior bloom, cars, props;
 - distinct business identity and tier art;
 - gold frame, layered depth, serif name, growth pips, staff portraits, profit;
-- a Business HQ sheet with the same object, financial breakdown, upgrade preview
-  art and employee portraits.
+- a Business HQ sheet with the same scene, financial breakdown, upgrade preview art
+  and employee portraits.
 
 The supplied reference images were **not copied**; only design principles were
 used. Provenance and licenses are recorded in `docs/ASSET_REGISTER.csv`.

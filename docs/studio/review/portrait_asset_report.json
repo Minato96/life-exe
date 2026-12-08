@@ -1,0 +1,85 @@
+{
+  "ok": true,
+  "assets": [
+    {
+      "path": "assets/kenney/portraits/portrait_01.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 320,
+      "height": 320,
+      "bytes": 12318,
+      "color_count": 12329,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 29395,
+      "content_bounds": [
+        8,
+        8,
+        313,
+        313
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/kenney/portraits/portrait_02.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 320,
+      "height": 320,
+      "bytes": 11884,
+      "color_count": 10650,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 29395,
+      "content_bounds": [
+        8,
+        8,
+        313,
+        313
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/kenney/portraits/portrait_03.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 320,
+      "height": 320,
+      "bytes": 13102,
+      "color_count": 13262,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 29395,
+      "content_bounds": [
+        8,
+        8,
+        313,
+        313
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/kenney/portraits/portrait_04.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 320,
+      "height": 320,
+      "bytes": 12048,
+      "color_count": 11691,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 29395,
+      "content_bounds": [
+        8,
+        8,
+        313,
+        313
+      ],
+      "problems": []
+    }
+  ]
+}

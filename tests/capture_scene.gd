@@ -24,6 +24,12 @@ func _ready() -> void:
 	await get_tree().create_timer(1.2).timeout
 	if OS.get_cmdline_user_args().has("--debug-ui") and instance.has_method("_debug_sizes"):
 		instance._debug_sizes()
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--scroll="):
+			var s := int(str(arg).substr(9))
+			if instance.get("_scroll") != null:
+				instance._scroll.set_deferred("scroll_vertical", s)
+	await get_tree().create_timer(0.2).timeout
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
 	var out := "/tmp/ui_capture.png"

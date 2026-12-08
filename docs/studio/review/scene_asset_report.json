@@ -1,0 +1,305 @@
+{
+  "ok": true,
+  "assets": [
+    {
+      "path": "assets/business_plots/business_agency_l1.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 56286,
+      "color_count": 50498,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 4,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_agency_l2.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 58874,
+      "color_count": 52418,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 3,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_agency_l3.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 59628,
+      "color_count": 54765,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 1,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_agency_l4.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 61030,
+      "color_count": 55087,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 3,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_agency_l5.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 59448,
+      "color_count": 50231,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 1,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_retail_l1.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 55220,
+      "color_count": 45663,
+      "has_alpha": true,
+      "alpha_min": 5,
+      "alpha_max": 255,
+      "transparent_pixels": 0,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_retail_l2.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 60354,
+      "color_count": 52464,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 2,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_retail_l3.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 60736,
+      "color_count": 54553,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 2,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_retail_l4.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 62546,
+      "color_count": 56764,
+      "has_alpha": true,
+      "alpha_min": 5,
+      "alpha_max": 255,
+      "transparent_pixels": 0,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_retail_l5.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 58346,
+      "color_count": 54487,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 2,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_startup_l1.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 56328,
+      "color_count": 49418,
+      "has_alpha": true,
+      "alpha_min": 6,
+      "alpha_max": 255,
+      "transparent_pixels": 0,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_startup_l2.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 56014,
+      "color_count": 50144,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 3,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_startup_l3.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 57304,
+      "color_count": 52144,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 3,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_startup_l4.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 59506,
+      "color_count": 52806,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 2,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    },
+    {
+      "path": "assets/business_plots/business_startup_l5.webp",
+      "format": "WEBP",
+      "mode": "RGBA",
+      "width": 960,
+      "height": 640,
+      "bytes": 56252,
+      "color_count": 51858,
+      "has_alpha": true,
+      "alpha_min": 0,
+      "alpha_max": 255,
+      "transparent_pixels": 3,
+      "content_bounds": [
+        0,
+        0,
+        960,
+        640
+      ],
+      "problems": []
+    }
+  ]
+}

@@ -1405,7 +1405,7 @@ func _build_business_tab() -> void:
 	var summary := _card("ArtCard")
 	var outer := _vbox(0)
 	summary.add_child(outer)
-	outer.add_child(_art_banner(HERO_ART, 180, "EMPIRE // PORTFOLIO", "Your Empire", "Buildings, staff and cash flow. Every business is a place you own.", "%d / 3 OPERATING" % owned_count, 24.0))
+	outer.add_child(_art_banner(HERO_ART, 145, "EMPIRE // PORTFOLIO", "Your Empire", "Buildings, staff and cash flow.", "%d / 3 OPERATING" % owned_count, 24.0))
 	var body_margin := MarginContainer.new()
 	body_margin.add_theme_constant_override("margin_left", 18)
 	body_margin.add_theme_constant_override("margin_right", 18)
@@ -1439,7 +1439,7 @@ func _build_business_tab() -> void:
 	body.add_child(_label("BOOK VALUE  " + Money.format(empire_value, currency, rates) + "   ·   OPERATIONS  %d / 3" % owned_count, "MonoSmall"))
 	_content.add_child(summary)
 
-	_content.add_child(_section_title("YOUR BLOCK", "Tap Manage on a building to run upgrades, staff and the next stage of its growth."))
+	_content.add_child(_section_title("YOUR BLOCK", "Tap Manage to upgrade, staff and evolve a business."))
 	for biz in content.businesses:
 		_content.add_child(_plot_tile(biz, state, currency, rates))
 
@@ -1451,7 +1451,7 @@ func _plot_art_path(biz_id: String, level: int) -> String:
 	var template := str(PLOT_ART.get(biz_id, ""))
 	if template.is_empty():
 		return HERO_ART
-	var tier := "l5" if level >= 4 else ("l3" if level >= 2 else "l1")
+	var tier := "l%d" % clampi(level, 1, 5)
 	return template % tier
 
 
@@ -1473,120 +1473,38 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 		accent = UITheme.GOLD
 	elif biz_id == "software_startup":
 		accent = UITheme.BLUE
-	var btn := Button.new()
-	btn.text = ""
-	btn.theme_type_variation = "ChoiceButton"
-	btn.custom_minimum_size = Vector2(0, 476)
-	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn.clip_contents = true
-	btn.pressed.connect(_show_business_hq.bind(biz_id))
-	_wire_click(btn)
 
-	var backdrop := PlotBackdrop.new()
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.setup(accent)
-	btn.add_child(backdrop)
+	# A game card: the full-bleed scene owns the top, and a separate brass-dark
+	# plaque owns every piece of text. Nothing floats over the artwork.
+	var panel := PanelContainer.new()
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color("#0A111C")
+	card_style.border_color = Color(UITheme.GOLD.r, UITheme.GOLD.g, UITheme.GOLD.b, 0.24)
+	card_style.set_border_width_all(1)
+	card_style.set_corner_radius_all(24)
+	panel.add_theme_stylebox_override("panel", card_style)
+	panel.custom_minimum_size = Vector2(0, 600)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	panel.clip_contents = true
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var layout := VBoxContainer.new()
+	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_theme_constant_override("separation", 0)
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(layout)
+
+	var art := Control.new()
+	art.custom_minimum_size = Vector2(0, 380)
+	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(art)
 
 	var image := _rounded_texture(_art(_plot_art_path(biz_id, maxi(level, 1))), 24.0)
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	image.modulate = Color.WHITE if owned else Color(0.58, 0.68, 0.86, 0.80)
-	btn.add_child(image)
-
-	var scrim := TextureRect.new()
-	var grad := Gradient.new()
-	grad.colors = PackedColorArray([Color(0.02, 0.03, 0.06, 0.78), Color(0.02, 0.03, 0.06, 0.0), Color(0.02, 0.03, 0.06, 0.25), Color(0.02, 0.03, 0.06, 0.96)])
-	grad.offsets = PackedFloat32Array([0.0, 0.30, 0.56, 1.0])
-	var gtex := GradientTexture2D.new()
-	gtex.gradient = grad
-	gtex.width = 64
-	gtex.height = 256
-	gtex.fill_from = Vector2(0, 0)
-	gtex.fill_to = Vector2(0, 1)
-	scrim.texture = gtex
-	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(scrim)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 20)
-	margin.add_theme_constant_override("margin_right", 20)
-	margin.add_theme_constant_override("margin_top", 16)
-	margin.add_theme_constant_override("margin_bottom", 16)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn.add_child(margin)
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(v)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(top)
-	var info := _vbox(0)
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(info)
-	var over := HBoxContainer.new()
-	over.add_theme_constant_override("separation", 7)
-	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info.add_child(over)
-	over.add_child(_icon(str(biz.get("icon", "briefcase")), 24))
-	over.add_child(_label("BUSINESS // " + str(biz.get("name", biz_id)).to_upper(), "Overline"))
-	var name_label := _label(str(biz.get("name", biz_id)), "H2")
-	name_label.add_theme_font_size_override("font_size", 46)
-	info.add_child(name_label)
-	info.add_child(_wrapped(str(biz.get("tagline", "")), 19, UITheme.IVORY))
-	var status_text := ("OPERATING · LV %d" % level) if owned else "AVAILABLE"
-	var status := PanelContainer.new()
-	status.theme_type_variation = "Chip" if owned else "ChipMuted"
-	status.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var status_label := _label(status_text, "Tiny")
-	if owned:
-		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-	status.add_child(status_label)
-	top.add_child(status)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
-
-	var profit_row := HBoxContainer.new()
-	profit_row.add_theme_constant_override("separation", 10)
-	profit_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(profit_row)
-	var profit_box := _vbox(0)
-	profit_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	profit_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	profit_row.add_child(profit_box)
-	profit_box.add_child(_label("NET PROFIT / DAY" if owned else "PROJECTED NET / DAY", "Overline"))
-	var net_value := _label(Money.format(net, currency, rates), "H2")
-	net_value.add_theme_font_size_override("font_size", 46)
-	net_value.add_theme_color_override("font_color", UITheme.GOLD)
-	profit_box.add_child(net_value)
-	var growth_row := HBoxContainer.new()
-	growth_row.add_theme_constant_override("separation", 8)
-	growth_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	profit_box.add_child(growth_row)
-	growth_row.add_child(_growth_pips(level, 5))
-	var staff_count: int = biz_state.get("employees", []).size() if owned else 0
-	growth_row.add_child(_label("LV %d / 5  ·  %d STAFF" % [level, staff_count], "Tiny"))
-	if owned:
-		for emp_id in biz_state.get("employees", []).slice(0, 2):
-			var portrait := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
-			if not portrait.is_empty():
-				growth_row.add_child(_art_thumb(portrait, 31, 31, 15.5))
-	var cta := PanelContainer.new()
-	cta.theme_type_variation = "Chip" if owned else "ChipMuted"
-	cta.size_flags_vertical = Control.SIZE_SHRINK_END
-	var cta_label := _label("MANAGE  →" if owned else "VIEW OPPORTUNITY  →", "Tiny")
-	if owned:
-		cta_label.add_theme_color_override("font_color", UITheme.GOLD)
-	cta.add_child(cta_label)
-	profit_row.add_child(cta)
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.modulate = Color.WHITE if owned else Color(0.56, 0.66, 0.84, 0.82)
+	art.add_child(image)
 
 	var frame := NinePatchRect.new()
 	frame.texture = FRAME_ORNATE
@@ -1596,20 +1514,153 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	frame.patch_margin_bottom = 26
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.modulate = Color(1, 1, 1, 0.9 if owned else 0.45)
-	btn.add_child(frame)
-	_set_mouse_ignore_recursive(margin)
-	# Transparent hit target above the artwork so tapping the building itself
-	# opens the HQ, not only the title / CTA strip.
-	var hit := Button.new()
-	hit.text = ""
-	hit.flat = true
-	hit.focus_mode = Control.FOCUS_NONE
-	hit.mouse_filter = Control.MOUSE_FILTER_STOP
-	btn.add_child(hit)
-	hit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	hit.pressed.connect(_show_business_hq.bind(biz_id))
-	return btn
+	frame.modulate = Color(1, 1, 1, 0.86 if owned else 0.42)
+	art.add_child(frame)
+
+	var footer := PanelContainer.new()
+	var plaque := StyleBoxFlat.new()
+	plaque.bg_color = Color("#0B1320")
+	plaque.border_color = Color(UITheme.GOLD.r, UITheme.GOLD.g, UITheme.GOLD.b, 0.55)
+	plaque.border_width_top = 1
+	plaque.corner_radius_bottom_left = 24
+	plaque.corner_radius_bottom_right = 24
+	footer.add_theme_stylebox_override("panel", plaque)
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_child(footer)
+
+	var fm := MarginContainer.new()
+	fm.add_theme_constant_override("margin_left", 18)
+	fm.add_theme_constant_override("margin_right", 18)
+	fm.add_theme_constant_override("margin_top", 6)
+	fm.add_theme_constant_override("margin_bottom", 6)
+	fm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(fm)
+	var fv := VBoxContainer.new()
+	fv.add_theme_constant_override("separation", 2)
+	fv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fm.add_child(fv)
+
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fv.add_child(head)
+	# A small emblem gives the plaque a game object, not a text table.
+	var emblem := PanelContainer.new()
+	var emblem_style := StyleBoxFlat.new()
+	emblem_style.bg_color = Color("#111D2C")
+	emblem_style.border_color = Color(accent.r, accent.g, accent.b, 0.7)
+	emblem_style.set_border_width_all(1)
+	emblem_style.set_corner_radius_all(18)
+	emblem.add_theme_stylebox_override("panel", emblem_style)
+	emblem.custom_minimum_size = Vector2(38, 38)
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(emblem)
+	emblem.add_child(_icon(str(biz.get("icon", "briefcase")), 22))
+	var idbox := _vbox(0)
+	idbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	idbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(idbox)
+	var name_label := _label(str(biz.get("name", biz_id)), "H2")
+	name_label.add_theme_font_size_override("font_size", 34)
+	idbox.add_child(name_label)
+	var status := PanelContainer.new()
+	status.theme_type_variation = "Chip" if owned else "ChipMuted"
+	status.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var status_text := ("◆  LV %d" % level) if owned else "AVAILABLE"
+	var status_label := _label(status_text, "Tiny")
+	if owned:
+		status_label.add_theme_color_override("font_color", UITheme.GOLD)
+	status.add_child(status_label)
+	head.add_child(status)
+
+	var money := HBoxContainer.new()
+	money.add_theme_constant_override("separation", 9)
+	money.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fv.add_child(money)
+	# Gold coin emblem; the amount is the resource, not a dashboard label.
+	var coin := PanelContainer.new()
+	var coin_style := StyleBoxFlat.new()
+	coin_style.bg_color = UITheme.GOLD
+	coin_style.border_color = Color("#FFF0C8")
+	coin_style.set_border_width_all(1)
+	coin_style.set_corner_radius_all(15)
+	coin.add_theme_stylebox_override("panel", coin_style)
+	coin.custom_minimum_size = Vector2(30, 30)
+	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	money.add_child(coin)
+	var coin_glyph := _label("₹", "Tiny")
+	coin_glyph.add_theme_color_override("font_color", Color("#071018"))
+	coin_glyph.add_theme_font_size_override("font_size", 17)
+	coin.add_child(coin_glyph)
+	var net_value := _label(Money.format(net, currency, rates), "H2")
+	net_value.add_theme_font_size_override("font_size", 38)
+	net_value.add_theme_color_override("font_color", UITheme.GOLD)
+	net_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	money.add_child(net_value)
+	var per_day := _label("/ day" if owned else "projected / day", "Tiny")
+	per_day.add_theme_color_override("font_color", UITheme.MUTED)
+	per_day.size_flags_vertical = Control.SIZE_SHRINK_END
+	money.add_child(per_day)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	money.add_child(spacer)
+	var cta := Button.new()
+	cta.text = "MANAGE  →" if owned else "VIEW  →"
+	var gold := StyleBoxFlat.new()
+	gold.bg_color = UITheme.GOLD
+	gold.border_color = Color("#FFE5A8")
+	gold.set_border_width_all(1)
+	gold.set_corner_radius_all(10)
+	gold.content_margin_left = 14
+	gold.content_margin_right = 14
+	gold.content_margin_top = 8
+	gold.content_margin_bottom = 8
+	var gold_hover := gold.duplicate() as StyleBoxFlat
+	gold_hover.bg_color = Color("#FFD77E")
+	var gold_press := gold.duplicate() as StyleBoxFlat
+	gold_press.bg_color = Color("#E8B44F")
+	cta.add_theme_stylebox_override("normal", gold)
+	cta.add_theme_stylebox_override("hover", gold_hover)
+	cta.add_theme_stylebox_override("pressed", gold_press)
+	cta.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	cta.add_theme_font_size_override("font_size", 16)
+	cta.add_theme_color_override("font_color", Color("#08111C"))
+	cta.add_theme_color_override("font_hover_color", Color("#08111C"))
+	cta.add_theme_color_override("font_pressed_color", Color("#08111C"))
+	cta.custom_minimum_size = Vector2(112, 40)
+	cta.size_flags_horizontal = Control.SIZE_SHRINK_END
+	cta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cta.focus_mode = Control.FOCUS_ALL
+	_wire_click(cta)
+	cta.pressed.connect(_show_business_hq.bind(biz_id))
+	money.add_child(cta)
+
+	var meta_row := HBoxContainer.new()
+	meta_row.add_theme_constant_override("separation", 8)
+	meta_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fv.add_child(meta_row)
+	meta_row.add_child(_growth_pips(level, 5))
+	var staff_count: int = biz_state.get("employees", []).size() if owned else 0
+	if owned:
+		for emp_id in biz_state.get("employees", []).slice(0, 3):
+			var portrait := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
+			if not portrait.is_empty():
+				meta_row.add_child(_art_thumb(portrait, 28, 28, 14))
+		meta_row.add_child(_label("×%d" % staff_count, "Tiny"))
+	else:
+		meta_row.add_child(_label("NOT OPERATING", "Tiny"))
+
+	_set_mouse_ignore_recursive(layout)
+	# The only input target inside the card is its explicit action. Keep the
+	# ancestor chain PASS so taps reach the button while vertical drags still
+	# bubble to the ScrollContainer.
+	for node in [money, fv, fm, footer, layout, panel]:
+		node.mouse_filter = Control.MOUSE_FILTER_PASS
+	cta.mouse_filter = Control.MOUSE_FILTER_STOP
+	return panel
 
 
 func _show_business_hq(biz_id: String) -> void:
@@ -2769,7 +2820,7 @@ func _show_tutorial() -> void:
 	if _modal_open:
 		return
 	_modal_kind = "tutorial"
-	var body := _modal_shell("Welcome to LIFE.EXE", "The first ten minutes are a loop, not a tutorial.", 720)
+	var body := _modal_shell("Welcome to LIFE.EXE", "The first ten minutes are a loop, not a tutorial.", 1100)
 	body.add_child(_tutorial_row("01", "Take a job", "Open Career and accept a role you qualify for. Barista has no requirements. Work shifts convert energy into cash and career XP."))
 	body.add_child(_tutorial_row("02", "Build a skill", "Courses cost cash and energy. Skills are required for better roles. Intelligence alone will not get you a senior job."))
 	body.add_child(_tutorial_row("03", "Buy a business", "The Freelance Agency is the cheapest entry into passive income. Net profit accrues every simulated day, even while away."))

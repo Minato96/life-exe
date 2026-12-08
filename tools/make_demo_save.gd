@@ -18,9 +18,11 @@ func _init() -> void:
 	run["career"] = {"job_id": "tech_senior", "career_xp": 150, "total_shifts": 18, "total_earnings_paise": 3600000}
 	run["actions_taken"] = 27
 	run["work_shifts"] = 18
-	run["upgrade_count"] = 2
+	run["upgrade_count"] = 5
 	run["event_count"] = 3
-	run["businesses"]["freelance_agency"] = {"owned": true, "upgrade_level": 2, "employees": ["junior_freelancer", "account_manager"], "book_value_paise": 2100000, "reputation": 18}
+	run["businesses"]["freelance_agency"] = {"owned": true, "upgrade_level": 4, "employees": ["junior_freelancer", "account_manager", "ops_lead"], "book_value_paise": 5600000, "reputation": 38}
+	run["businesses"]["retail_store"] = {"owned": true, "upgrade_level": 2, "employees": ["sales_associate", "inventory_clerk"], "book_value_paise": 4200000, "reputation": 27}
+	run["businesses"]["software_startup"] = {"owned": true, "upgrade_level": 1, "employees": ["junior_engineer"], "book_value_paise": 3100000, "reputation": 14}
 	run["properties"]["city_apartment"] = {"owned": true, "purchase_price_paise": 40000000, "purchased_sim_second": 20 * 86400}
 	run["relationship"] = {"active": true, "name": "Maya", "affection": 64, "trust": 58, "compatibility": 74, "stage": 2, "met_sim_second": 15 * 86400}
 	run["achievements"] = ["first_job", "first_salary", "first_skill", "first_business", "first_employee", "positive_cashflow", "first_property", "romance", "first_upgrade", "liquid_10k"]
