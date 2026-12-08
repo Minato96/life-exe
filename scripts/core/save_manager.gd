@@ -158,7 +158,7 @@ static func migrate(state_data: Dictionary, from_version: int) -> Dictionary:
 					run["skills"] = {
 						"programming": 0, "communication": 0, "management": 0,
 						"marketing": 0, "finance": 0, "negotiation": 0,
-						"creativity": 0, "operations": 0,
+						"creativity": 0, "leadership": 0,
 					}
 				if not run.has("savings_paise"):
 					run["savings_paise"] = 0
