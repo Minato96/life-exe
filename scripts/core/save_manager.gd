@@ -169,12 +169,19 @@ static func migrate(state_data: Dictionary, from_version: int) -> Dictionary:
 				if not run.has("relationship"):
 					run["relationship"] = {
 						"active": false, "name": "", "affection": 0,
-						"trust": 0, "stage": 0, "met_sim_second": 0,
+						"trust": 0, "compatibility": 0, "stage": 0,
+						"met_sim_second": 0,
 					}
 				if not run.has("achievements"):
 					run["achievements"] = []
 				if not run.has("businesses"):
 					run["businesses"] = {}
+				if not run.has("work_shifts"):
+					run["work_shifts"] = 0
+				if not run.has("upgrade_count"):
+					run["upgrade_count"] = 0
+				if not run.has("event_count"):
+					run["event_count"] = 0
 				if not run.has("energy_milli"):
 					var old_energy := int(run.get("energy", 100))
 					run["energy_milli"] = clampi(old_energy * 1000, 0, 100000)
@@ -192,6 +199,10 @@ static func migrate(state_data: Dictionary, from_version: int) -> Dictionary:
 					meta["haptics"] = true
 				if not meta.has("ledger"):
 					meta["ledger"] = []
+				if not meta.has("reduced_motion"):
+					meta["reduced_motion"] = false
+				if not meta.has("goals"):
+					meta["goals"] = {"day_key": 0, "week_key": 0, "daily_counters": {}, "weekly_counters": {}, "daily_claimed": [], "weekly_claimed": []}
 				migrated["meta"] = meta
 				var clock: Dictionary = migrated.get("clock", {})
 				if not clock.has("last_tick_unix"):
@@ -202,6 +213,8 @@ static func migrate(state_data: Dictionary, from_version: int) -> Dictionary:
 					clock["last_interest_day"] = 0
 				if not clock.has("interest_remainder"):
 					clock["interest_remainder"] = 0
+				if not clock.has("energy_remainder"):
+					clock["energy_remainder"] = 0
 				if not clock.has("anomalies"):
 					clock["anomalies"] = 0
 				migrated["clock"] = clock

@@ -27,6 +27,7 @@ var employees: Array = []
 var properties: Array = []
 var events: Array = []
 var achievements: Array = []
+var goals: Dictionary = {}
 var relationship: Dictionary = {}
 
 var background_by_id: Dictionary = {}
@@ -62,6 +63,7 @@ func load_from_dir(dir_path: String) -> bool:
 	properties = _load_json_array(dir_path.path_join("properties.json"))
 	events = _load_json_array(dir_path.path_join("events.json"))
 	achievements = _load_json_array(dir_path.path_join("achievements.json"))
+	goals = _load_json_object(dir_path.path_join("goals.json"))
 	relationship = _load_json_object(dir_path.path_join("relationships.json"))
 	_index()
 	errors = validate()
@@ -83,12 +85,9 @@ func _load_json_object(path: String) -> Dictionary:
 	var value: Variant = _load_json(path)
 	if value is Dictionary:
 		return value
-	err = ""
 	errors.append("Could not load object: " + path)
 	return {}
 
-
-var err: String = ""
 
 
 func _load_json(path: String) -> Variant:
@@ -217,8 +216,13 @@ func validate() -> Array[String]:
 		for choice in event["choices"]:
 			if not choice.has("text") or not choice.has("effects"):
 				problems.append("event %s has malformed choice" % event.get("id", "?"))
-	if achievements.size() != 10:
-		problems.append("expected 10 achievements, found %d" % achievements.size())
+	if achievements.size() < 10:
+		problems.append("expected at least 10 achievements, found %d" % achievements.size())
+	for ach in achievements:
+		if not ach.has("condition") or not ach.has("reward_paise"):
+			problems.append("achievement %s missing condition/reward" % ach.get("id", "?"))
+	if goals.get("daily", []).size() < 3 or goals.get("weekly", []).size() < 3:
+		problems.append("goals.json needs at least 3 daily and 3 weekly goals")
 	var stages: Array = relationship.get("stage_names", [])
 	if stages.size() != 4:
 		problems.append("relationship stage_names must have 4 entries")
