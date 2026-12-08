@@ -1,7 +1,27 @@
 {
-  "names": ["Maya", "Arjun", "Ishaan", "Noor", "Rhea", "Kabir", "Anaya", "Dev", "Sana", "Vihaan"],
-  "stage_names": ["Acquaintance", "Friend", "Dating", "Partner"],
-  "commit_thresholds": [20, 50, 80],
+  "names": [
+    "Maya",
+    "Arjun",
+    "Ishaan",
+    "Noor",
+    "Rhea",
+    "Kabir",
+    "Anaya",
+    "Dev",
+    "Sana",
+    "Vihaan"
+  ],
+  "stage_names": [
+    "Acquaintance",
+    "Friend",
+    "Dating",
+    "Partner"
+  ],
+  "commit_thresholds": [
+    20,
+    50,
+    80
+  ],
   "actions": [
     {
       "id": "meet",
@@ -43,5 +63,9 @@
       "trust": 2,
       "happiness": 4
     }
+  ],
+  "compatibility_range": [
+    35,
+    90
   ]
 }

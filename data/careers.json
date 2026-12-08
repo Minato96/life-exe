@@ -1,25 +1,416 @@
 [
-  {"id":"tech_junior","path":"Technology","path_id":"technology","title":"Junior Developer","icon":"laptop","salary_paise_per_day":100000,"energy_cost_milli":18000,"satisfaction":62,"workload":2,"xp_gain":8,"requirements":{"intelligence":40,"skills":{"programming":15}},"skill_gains":{"programming":2,"creativity":1}},
-  {"id":"tech_senior","path":"Technology","path_id":"technology","title":"Senior Developer","icon":"laptop","salary_paise_per_day":250000,"energy_cost_milli":20000,"satisfaction":68,"workload":3,"xp_gain":12,"requirements":{"intelligence":55,"min_experience":60,"skills":{"programming":40}},"skill_gains":{"programming":2,"management":1}},
-  {"id":"tech_lead","path":"Technology","path_id":"technology","title":"Engineering Lead","icon":"laptop","salary_paise_per_day":500000,"energy_cost_milli":22000,"satisfaction":72,"workload":4,"xp_gain":18,"requirements":{"intelligence":70,"min_experience":180,"skills":{"programming":65,"management":30}},"skill_gains":{"management":2,"communication":1}},
-
-  {"id":"biz_sales","path":"Business","path_id":"business","title":"Sales Associate","icon":"briefcase","salary_paise_per_day":90000,"energy_cost_milli":18000,"satisfaction":55,"workload":3,"xp_gain":7,"requirements":{"charisma":40,"skills":{"communication":15}},"skill_gains":{"communication":2,"negotiation":1}},
-  {"id":"biz_account","path":"Business","path_id":"business","title":"Account Manager","icon":"briefcase","salary_paise_per_day":220000,"energy_cost_milli":20000,"satisfaction":63,"workload":3,"xp_gain":12,"requirements":{"charisma":55,"min_experience":60,"skills":{"communication":40,"negotiation":20}},"skill_gains":{"negotiation":2,"management":1}},
-  {"id":"biz_director","path":"Business","path_id":"business","title":"Business Director","icon":"briefcase","salary_paise_per_day":480000,"energy_cost_milli":22000,"satisfaction":70,"workload":4,"xp_gain":18,"requirements":{"charisma":70,"min_experience":180,"skills":{"management":50,"negotiation":40}},"skill_gains":{"management":2,"communication":1}},
-
-  {"id":"fin_analyst","path":"Finance","path_id":"finance","title":"Finance Analyst","icon":"chart","salary_paise_per_day":110000,"energy_cost_milli":18000,"satisfaction":60,"workload":3,"xp_gain":8,"requirements":{"intelligence":45,"skills":{"finance":20}},"skill_gains":{"finance":2,"operations":1}},
-  {"id":"fin_associate","path":"Finance","path_id":"finance","title":"Investment Associate","icon":"chart","salary_paise_per_day":260000,"energy_cost_milli":21000,"satisfaction":66,"workload":4,"xp_gain":13,"requirements":{"intelligence":60,"min_experience":70,"skills":{"finance":45,"negotiation":25}},"skill_gains":{"finance":2,"negotiation":1}},
-  {"id":"fin_cfo","path":"Finance","path_id":"finance","title":"Chief Financial Officer","icon":"chart","salary_paise_per_day":550000,"energy_cost_milli":22000,"satisfaction":74,"workload":4,"xp_gain":19,"requirements":{"intelligence":75,"min_experience":190,"skills":{"finance":70,"management":40}},"skill_gains":{"finance":2,"management":1}},
-
-  {"id":"creative_junior","path":"Creative","path_id":"creative","title":"Junior Designer","icon":"spark","salary_paise_per_day":85000,"energy_cost_milli":16000,"satisfaction":65,"workload":2,"xp_gain":7,"requirements":{"creativity":40,"skills":{"creativity":15}},"skill_gains":{"creativity":2,"communication":1}},
-  {"id":"creative_art","path":"Creative","path_id":"creative","title":"Art Director","icon":"spark","salary_paise_per_day":210000,"energy_cost_milli":19000,"satisfaction":70,"workload":3,"xp_gain":12,"requirements":{"creativity":60,"min_experience":60,"skills":{"creativity":35,"communication":25}},"skill_gains":{"creativity":2,"management":1}},
-  {"id":"creative_director","path":"Creative","path_id":"creative","title":"Creative Director","icon":"spark","salary_paise_per_day":460000,"energy_cost_milli":21000,"satisfaction":77,"workload":4,"xp_gain":18,"requirements":{"creativity":75,"min_experience":170,"skills":{"creativity":60,"management":30}},"skill_gains":{"creativity":2,"management":1}},
-
-  {"id":"service_barista","path":"Service","path_id":"service","title":"Barista","icon":"coffee","salary_paise_per_day":70000,"energy_cost_milli":16000,"satisfaction":52,"workload":2,"xp_gain":5,"requirements":{},"skill_gains":{"communication":1,"operations":2}},
-  {"id":"service_manager","path":"Service","path_id":"service","title":"Store Manager","icon":"coffee","salary_paise_per_day":160000,"energy_cost_milli":18000,"satisfaction":60,"workload":3,"xp_gain":10,"requirements":{"charisma":45,"min_experience":50,"skills":{"operations":30}},"skill_gains":{"operations":2,"management":1}},
-  {"id":"service_director","path":"Service","path_id":"service","title":"Operations Director","icon":"coffee","salary_paise_per_day":360000,"energy_cost_milli":21000,"satisfaction":68,"workload":4,"xp_gain":16,"requirements":{"charisma":65,"min_experience":150,"skills":{"operations":60,"management":40}},"skill_gains":{"management":2,"operations":1}},
-
-  {"id":"entre_analyst","path":"Entrepreneurship","path_id":"entrepreneurship","title":"Startup Analyst","icon":"spark","salary_paise_per_day":100000,"energy_cost_milli":18000,"satisfaction":64,"workload":3,"xp_gain":8,"requirements":{"intelligence":45,"skills":{"creativity":25}},"skill_gains":{"creativity":2,"finance":1}},
-  {"id":"entre_product","path":"Entrepreneurship","path_id":"entrepreneurship","title":"Product Lead","icon":"spark","salary_paise_per_day":230000,"energy_cost_milli":20000,"satisfaction":71,"workload":4,"xp_gain":13,"requirements":{"intelligence":60,"min_experience":70,"skills":{"management":35,"communication":40}},"skill_gains":{"management":2,"marketing":1}},
-  {"id":"entre_partner","path":"Entrepreneurship","path_id":"entrepreneurship","title":"Venture Partner","icon":"spark","salary_paise_per_day":520000,"energy_cost_milli":22000,"satisfaction":78,"workload":4,"xp_gain":19,"requirements":{"intelligence":70,"reputation":40,"min_experience":200,"skills":{"finance":50,"negotiation":50}},"skill_gains":{"finance":2,"negotiation":1}}
+  {
+    "id": "tech_junior",
+    "path": "Technology",
+    "path_id": "technology",
+    "title": "Junior Developer",
+    "icon": "laptop",
+    "salary_paise_per_day": 100000,
+    "energy_cost_milli": 18000,
+    "satisfaction": 62,
+    "workload": 2,
+    "xp_gain": 8,
+    "requirements": {
+      "intelligence": 40,
+      "skills": {
+        "programming": 15
+      }
+    },
+    "skill_gains": {
+      "programming": 2,
+      "creativity": 1
+    }
+  },
+  {
+    "id": "tech_senior",
+    "path": "Technology",
+    "path_id": "technology",
+    "title": "Senior Developer",
+    "icon": "laptop",
+    "salary_paise_per_day": 250000,
+    "energy_cost_milli": 20000,
+    "satisfaction": 68,
+    "workload": 3,
+    "xp_gain": 12,
+    "requirements": {
+      "intelligence": 55,
+      "min_experience": 60,
+      "skills": {
+        "programming": 40
+      }
+    },
+    "skill_gains": {
+      "programming": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "tech_lead",
+    "path": "Technology",
+    "path_id": "technology",
+    "title": "Engineering Lead",
+    "icon": "laptop",
+    "salary_paise_per_day": 500000,
+    "energy_cost_milli": 22000,
+    "satisfaction": 72,
+    "workload": 4,
+    "xp_gain": 18,
+    "requirements": {
+      "intelligence": 70,
+      "min_experience": 180,
+      "skills": {
+        "programming": 65,
+        "management": 30
+      }
+    },
+    "skill_gains": {
+      "management": 2,
+      "communication": 1
+    }
+  },
+  {
+    "id": "biz_sales",
+    "path": "Business",
+    "path_id": "business",
+    "title": "Sales Associate",
+    "icon": "briefcase",
+    "salary_paise_per_day": 90000,
+    "energy_cost_milli": 18000,
+    "satisfaction": 55,
+    "workload": 3,
+    "xp_gain": 7,
+    "requirements": {
+      "charisma": 40,
+      "skills": {
+        "communication": 15
+      }
+    },
+    "skill_gains": {
+      "communication": 2,
+      "negotiation": 1
+    }
+  },
+  {
+    "id": "biz_account",
+    "path": "Business",
+    "path_id": "business",
+    "title": "Account Manager",
+    "icon": "briefcase",
+    "salary_paise_per_day": 220000,
+    "energy_cost_milli": 20000,
+    "satisfaction": 63,
+    "workload": 3,
+    "xp_gain": 12,
+    "requirements": {
+      "charisma": 55,
+      "min_experience": 60,
+      "skills": {
+        "communication": 40,
+        "negotiation": 20
+      }
+    },
+    "skill_gains": {
+      "negotiation": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "biz_director",
+    "path": "Business",
+    "path_id": "business",
+    "title": "Business Director",
+    "icon": "briefcase",
+    "salary_paise_per_day": 480000,
+    "energy_cost_milli": 22000,
+    "satisfaction": 70,
+    "workload": 4,
+    "xp_gain": 18,
+    "requirements": {
+      "charisma": 70,
+      "min_experience": 180,
+      "skills": {
+        "management": 50,
+        "negotiation": 40
+      }
+    },
+    "skill_gains": {
+      "management": 2,
+      "communication": 1
+    }
+  },
+  {
+    "id": "fin_analyst",
+    "path": "Finance",
+    "path_id": "finance",
+    "title": "Finance Analyst",
+    "icon": "chart",
+    "salary_paise_per_day": 110000,
+    "energy_cost_milli": 18000,
+    "satisfaction": 60,
+    "workload": 3,
+    "xp_gain": 8,
+    "requirements": {
+      "intelligence": 45,
+      "skills": {
+        "finance": 20
+      }
+    },
+    "skill_gains": {
+      "finance": 2,
+      "leadership": 1
+    }
+  },
+  {
+    "id": "fin_associate",
+    "path": "Finance",
+    "path_id": "finance",
+    "title": "Investment Associate",
+    "icon": "chart",
+    "salary_paise_per_day": 260000,
+    "energy_cost_milli": 21000,
+    "satisfaction": 66,
+    "workload": 4,
+    "xp_gain": 13,
+    "requirements": {
+      "intelligence": 60,
+      "min_experience": 70,
+      "skills": {
+        "finance": 45,
+        "negotiation": 25
+      }
+    },
+    "skill_gains": {
+      "finance": 2,
+      "negotiation": 1
+    }
+  },
+  {
+    "id": "fin_cfo",
+    "path": "Finance",
+    "path_id": "finance",
+    "title": "Chief Financial Officer",
+    "icon": "chart",
+    "salary_paise_per_day": 550000,
+    "energy_cost_milli": 22000,
+    "satisfaction": 74,
+    "workload": 4,
+    "xp_gain": 19,
+    "requirements": {
+      "intelligence": 75,
+      "min_experience": 190,
+      "skills": {
+        "finance": 70,
+        "management": 40
+      }
+    },
+    "skill_gains": {
+      "finance": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "creative_junior",
+    "path": "Creative",
+    "path_id": "creative",
+    "title": "Junior Designer",
+    "icon": "spark",
+    "salary_paise_per_day": 85000,
+    "energy_cost_milli": 16000,
+    "satisfaction": 65,
+    "workload": 2,
+    "xp_gain": 7,
+    "requirements": {
+      "creativity": 40,
+      "skills": {
+        "creativity": 15
+      }
+    },
+    "skill_gains": {
+      "creativity": 2,
+      "communication": 1
+    }
+  },
+  {
+    "id": "creative_art",
+    "path": "Creative",
+    "path_id": "creative",
+    "title": "Art Director",
+    "icon": "spark",
+    "salary_paise_per_day": 210000,
+    "energy_cost_milli": 19000,
+    "satisfaction": 70,
+    "workload": 3,
+    "xp_gain": 12,
+    "requirements": {
+      "creativity": 60,
+      "min_experience": 60,
+      "skills": {
+        "creativity": 35,
+        "communication": 25
+      }
+    },
+    "skill_gains": {
+      "creativity": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "creative_director",
+    "path": "Creative",
+    "path_id": "creative",
+    "title": "Creative Director",
+    "icon": "spark",
+    "salary_paise_per_day": 460000,
+    "energy_cost_milli": 21000,
+    "satisfaction": 77,
+    "workload": 4,
+    "xp_gain": 18,
+    "requirements": {
+      "creativity": 75,
+      "min_experience": 170,
+      "skills": {
+        "creativity": 60,
+        "management": 30
+      }
+    },
+    "skill_gains": {
+      "creativity": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "service_barista",
+    "path": "Service",
+    "path_id": "service",
+    "title": "Barista",
+    "icon": "coffee",
+    "salary_paise_per_day": 70000,
+    "energy_cost_milli": 16000,
+    "satisfaction": 52,
+    "workload": 2,
+    "xp_gain": 5,
+    "requirements": {},
+    "skill_gains": {
+      "communication": 1,
+      "leadership": 2
+    }
+  },
+  {
+    "id": "service_manager",
+    "path": "Service",
+    "path_id": "service",
+    "title": "Store Manager",
+    "icon": "coffee",
+    "salary_paise_per_day": 160000,
+    "energy_cost_milli": 18000,
+    "satisfaction": 60,
+    "workload": 3,
+    "xp_gain": 10,
+    "requirements": {
+      "charisma": 45,
+      "min_experience": 50,
+      "skills": {
+        "leadership": 30
+      }
+    },
+    "skill_gains": {
+      "leadership": 2,
+      "management": 1
+    }
+  },
+  {
+    "id": "service_director",
+    "path": "Service",
+    "path_id": "service",
+    "title": "Operations Director",
+    "icon": "coffee",
+    "salary_paise_per_day": 360000,
+    "energy_cost_milli": 21000,
+    "satisfaction": 68,
+    "workload": 4,
+    "xp_gain": 16,
+    "requirements": {
+      "charisma": 65,
+      "min_experience": 150,
+      "skills": {
+        "leadership": 60,
+        "management": 40
+      }
+    },
+    "skill_gains": {
+      "management": 2,
+      "leadership": 1
+    }
+  },
+  {
+    "id": "entre_analyst",
+    "path": "Entrepreneurship",
+    "path_id": "entrepreneurship",
+    "title": "Startup Analyst",
+    "icon": "spark",
+    "salary_paise_per_day": 100000,
+    "energy_cost_milli": 18000,
+    "satisfaction": 64,
+    "workload": 3,
+    "xp_gain": 8,
+    "requirements": {
+      "intelligence": 45,
+      "skills": {
+        "creativity": 25
+      }
+    },
+    "skill_gains": {
+      "creativity": 2,
+      "finance": 1
+    }
+  },
+  {
+    "id": "entre_product",
+    "path": "Entrepreneurship",
+    "path_id": "entrepreneurship",
+    "title": "Product Lead",
+    "icon": "spark",
+    "salary_paise_per_day": 230000,
+    "energy_cost_milli": 20000,
+    "satisfaction": 71,
+    "workload": 4,
+    "xp_gain": 13,
+    "requirements": {
+      "intelligence": 60,
+      "min_experience": 70,
+      "skills": {
+        "management": 35,
+        "communication": 40
+      }
+    },
+    "skill_gains": {
+      "management": 2,
+      "marketing": 1
+    }
+  },
+  {
+    "id": "entre_partner",
+    "path": "Entrepreneurship",
+    "path_id": "entrepreneurship",
+    "title": "Venture Partner",
+    "icon": "spark",
+    "salary_paise_per_day": 520000,
+    "energy_cost_milli": 22000,
+    "satisfaction": 78,
+    "workload": 4,
+    "xp_gain": 19,
+    "requirements": {
+      "intelligence": 70,
+      "reputation": 40,
+      "min_experience": 200,
+      "skills": {
+        "finance": 50,
+        "negotiation": 50
+      }
+    },
+    "skill_gains": {
+      "finance": 2,
+      "negotiation": 1
+    }
+  }
 ]

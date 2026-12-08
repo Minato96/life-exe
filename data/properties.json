@@ -1,7 +1,47 @@
 [
-  {"id":"studio","name":"City Studio","description":"One room, excellent light, a landlord who replies slowly.","icon":"home","price_paise":10000000,"daily_rent_paise":50000,"daily_maintenance_paise":10000},
-  {"id":"city_apartment","name":"City Apartment","description":"Two bedrooms and a balcony with a train-line view.","icon":"home","price_paise":40000000,"daily_rent_paise":180000,"daily_maintenance_paise":30000},
-  {"id":"family_house","name":"Family House","description":"A garden, a study, and room for people to stay too long.","icon":"home","price_paise":150000000,"daily_rent_paise":600000,"daily_maintenance_paise":100000},
-  {"id":"garden_duplex","name":"Garden Duplex","description":"Two floors of quiet. The neighbours are trees.","icon":"home","price_paise":500000000,"daily_rent_paise":1900000,"daily_maintenance_paise":300000},
-  {"id":"country_estate","name":"Country Estate","description":"A long driveway and a name on the gate.","icon":"home","price_paise":2000000000,"daily_rent_paise":7000000,"daily_maintenance_paise":1200000}
+  {
+    "id": "studio",
+    "name": "City Studio",
+    "description": "One room, excellent light, a landlord who replies slowly.",
+    "icon": "home",
+    "price_paise": 10000000,
+    "daily_rent_paise": 50000,
+    "daily_maintenance_paise": 10000
+  },
+  {
+    "id": "city_apartment",
+    "name": "City Apartment",
+    "description": "Two bedrooms and a balcony with a train-line view.",
+    "icon": "home",
+    "price_paise": 40000000,
+    "daily_rent_paise": 180000,
+    "daily_maintenance_paise": 30000
+  },
+  {
+    "id": "family_house",
+    "name": "Family House",
+    "description": "A garden, a study, and room for people to stay too long.",
+    "icon": "home",
+    "price_paise": 150000000,
+    "daily_rent_paise": 600000,
+    "daily_maintenance_paise": 100000
+  },
+  {
+    "id": "garden_duplex",
+    "name": "Garden Duplex",
+    "description": "Two floors of quiet. The neighbours are trees.",
+    "icon": "home",
+    "price_paise": 500000000,
+    "daily_rent_paise": 1900000,
+    "daily_maintenance_paise": 300000
+  },
+  {
+    "id": "country_estate",
+    "name": "Country Estate",
+    "description": "A long driveway and a name on the gate.",
+    "icon": "home",
+    "price_paise": 2000000000,
+    "daily_rent_paise": 7000000,
+    "daily_maintenance_paise": 1200000
+  }
 ]

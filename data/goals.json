@@ -1,0 +1,13 @@
+{
+  "reset_policy": "UTC calendar day and ISO-style 7-day week starting Monday",
+  "daily": [
+    {"id":"daily_actions","title":"Live a Little","description":"Complete 5 life actions.","metric":"actions","target":5,"reward_paise":50000},
+    {"id":"daily_collect","title":"Sweep the Vault","description":"Collect passive income once.","metric":"collections","target":1,"reward_paise":30000},
+    {"id":"daily_event","title":"Face the Music","description":"Resolve one life event.","metric":"events","target":1,"reward_paise":50000}
+  ],
+  "weekly": [
+    {"id":"weekly_work","title":"Clock In","description":"Work 3 shifts.","metric":"work_shifts","target":3,"reward_paise":100000},
+    {"id":"weekly_upgrade","title":"Level Up","description":"Upgrade any business once.","metric":"upgrades","target":1,"reward_paise":150000},
+    {"id":"weekly_train","title":"Invest in Yourself","description":"Complete 2 skill courses.","metric":"courses","target":2,"reward_paise":100000}
+  ]
+}

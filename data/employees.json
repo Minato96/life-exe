@@ -1,12 +1,124 @@
 [
-  {"id":"junior_freelancer","name":"Junior Freelancer","description":"Fast hands, good instincts, still learning the invoice part.","icon":"laptop","hiring_fee_paise":500000,"revenue_bonus_paise_per_day":150000,"wage_paise_per_day":80000,"allowed_businesses":["freelance_agency"]},
-  {"id":"account_manager","name":"Account Manager","description":"Keeps clients calm and scope creep honest.","icon":"briefcase","hiring_fee_paise":900000,"revenue_bonus_paise_per_day":300000,"wage_paise_per_day":180000,"allowed_businesses":["freelance_agency"]},
-  {"id":"ops_lead","name":"Operations Lead","description":"Turns chaos into a checklist, then turns the checklist into profit.","icon":"chart","hiring_fee_paise":1200000,"revenue_bonus_paise_per_day":400000,"wage_paise_per_day":250000,"allowed_businesses":["freelance_agency","retail_store","software_startup"]},
-  {"id":"sales_associate","name":"Sales Associate","description":"Reads the room, moves the stock.","icon":"briefcase","hiring_fee_paise":700000,"revenue_bonus_paise_per_day":250000,"wage_paise_per_day":120000,"allowed_businesses":["retail_store"]},
-  {"id":"inventory_clerk","name":"Inventory Clerk","description":"Knows where everything is, including the things nobody else can find.","icon":"home","hiring_fee_paise":400000,"revenue_bonus_paise_per_day":130000,"wage_paise_per_day":70000,"allowed_businesses":["retail_store"]},
-  {"id":"store_supervisor","name":"Store Supervisor","description":"Opens the store, closes the store, and notices everything in between.","icon":"users","hiring_fee_paise":1100000,"revenue_bonus_paise_per_day":450000,"wage_paise_per_day":220000,"allowed_businesses":["retail_store"]},
-  {"id":"junior_engineer","name":"Junior Engineer","description":"Ships features and learns in public.","icon":"laptop","hiring_fee_paise":2500000,"revenue_bonus_paise_per_day":800000,"wage_paise_per_day":500000,"allowed_businesses":["software_startup"]},
-  {"id":"product_marketer","name":"Product Marketer","description":"Finds the words that make the product make sense.","icon":"spark","hiring_fee_paise":1800000,"revenue_bonus_paise_per_day":600000,"wage_paise_per_day":350000,"allowed_businesses":["software_startup"]},
-  {"id":"senior_engineer","name":"Senior Engineer","description":"Fixes the architecture before it becomes a customer problem.","icon":"laptop","hiring_fee_paise":5000000,"revenue_bonus_paise_per_day":1600000,"wage_paise_per_day":1000000,"allowed_businesses":["software_startup"]},
-  {"id":"customer_success","name":"Customer Success Lead","description":"Turns unhappy users into renewal conversations.","icon":"heart","hiring_fee_paise":1500000,"revenue_bonus_paise_per_day":500000,"wage_paise_per_day":280000,"allowed_businesses":["software_startup"]}
+  {
+    "id": "junior_freelancer",
+    "name": "Junior Freelancer",
+    "description": "Fast hands, good instincts, still learning the invoice part.",
+    "icon": "laptop",
+    "hiring_fee_paise": 500000,
+    "revenue_bonus_paise_per_day": 150000,
+    "wage_paise_per_day": 80000,
+    "allowed_businesses": [
+      "freelance_agency"
+    ]
+  },
+  {
+    "id": "account_manager",
+    "name": "Account Manager",
+    "description": "Keeps clients calm and scope creep honest.",
+    "icon": "briefcase",
+    "hiring_fee_paise": 900000,
+    "revenue_bonus_paise_per_day": 300000,
+    "wage_paise_per_day": 180000,
+    "allowed_businesses": [
+      "freelance_agency"
+    ]
+  },
+  {
+    "id": "ops_lead",
+    "name": "Operations Lead",
+    "description": "Turns chaos into a checklist, then turns the checklist into profit.",
+    "icon": "chart",
+    "hiring_fee_paise": 1200000,
+    "revenue_bonus_paise_per_day": 400000,
+    "wage_paise_per_day": 250000,
+    "allowed_businesses": [
+      "freelance_agency",
+      "retail_store",
+      "software_startup"
+    ]
+  },
+  {
+    "id": "sales_associate",
+    "name": "Sales Associate",
+    "description": "Reads the room, moves the stock.",
+    "icon": "briefcase",
+    "hiring_fee_paise": 700000,
+    "revenue_bonus_paise_per_day": 250000,
+    "wage_paise_per_day": 120000,
+    "allowed_businesses": [
+      "retail_store"
+    ]
+  },
+  {
+    "id": "inventory_clerk",
+    "name": "Inventory Clerk",
+    "description": "Knows where everything is, including the things nobody else can find.",
+    "icon": "home",
+    "hiring_fee_paise": 400000,
+    "revenue_bonus_paise_per_day": 130000,
+    "wage_paise_per_day": 70000,
+    "allowed_businesses": [
+      "retail_store"
+    ]
+  },
+  {
+    "id": "store_supervisor",
+    "name": "Store Supervisor",
+    "description": "Opens the store, closes the store, and notices everything in between.",
+    "icon": "users",
+    "hiring_fee_paise": 1100000,
+    "revenue_bonus_paise_per_day": 450000,
+    "wage_paise_per_day": 220000,
+    "allowed_businesses": [
+      "retail_store"
+    ]
+  },
+  {
+    "id": "junior_engineer",
+    "name": "Junior Engineer",
+    "description": "Ships features and learns in public.",
+    "icon": "laptop",
+    "hiring_fee_paise": 2500000,
+    "revenue_bonus_paise_per_day": 800000,
+    "wage_paise_per_day": 500000,
+    "allowed_businesses": [
+      "software_startup"
+    ]
+  },
+  {
+    "id": "product_marketer",
+    "name": "Product Marketer",
+    "description": "Finds the words that make the product make sense.",
+    "icon": "spark",
+    "hiring_fee_paise": 1800000,
+    "revenue_bonus_paise_per_day": 600000,
+    "wage_paise_per_day": 350000,
+    "allowed_businesses": [
+      "software_startup"
+    ]
+  },
+  {
+    "id": "senior_engineer",
+    "name": "Senior Engineer",
+    "description": "Fixes the architecture before it becomes a customer problem.",
+    "icon": "laptop",
+    "hiring_fee_paise": 5000000,
+    "revenue_bonus_paise_per_day": 1600000,
+    "wage_paise_per_day": 1000000,
+    "allowed_businesses": [
+      "software_startup"
+    ]
+  },
+  {
+    "id": "customer_success",
+    "name": "Customer Success Lead",
+    "description": "Turns unhappy users into renewal conversations.",
+    "icon": "heart",
+    "hiring_fee_paise": 1500000,
+    "revenue_bonus_paise_per_day": 500000,
+    "wage_paise_per_day": 280000,
+    "allowed_businesses": [
+      "software_startup"
+    ]
+  }
 ]

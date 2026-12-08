@@ -5,24 +5,64 @@
     "body": "A former colleague wants to open a software agency with you. They have the technical depth. You have the relationships. What you do not have is a signed agreement.",
     "icon": "spark",
     "weight": 12,
-    "trigger": {"min_cash_paise": 2000000},
+    "trigger": {
+      "min_cash_paise": 2000000
+    },
     "choices": [
       {
         "text": "Invest ₹20,000 in the partnership",
         "description": "Shared ownership, shared risk, and a real shot at recurring clients.",
-        "requirements": {"cash_paise": 2000000},
-        "effects": {"cash_paise": -2000000, "career_xp": 10, "attributes": {"reputation": 8}, "skills": {"negotiation": 2}, "schedule": [{"days": 60, "text": "The agency partnership pays its first profit share.", "effects": {"cash_paise": 3500000, "attributes": {"reputation": 2}}}]}
+        "requirements": {
+          "cash_paise": 2000000
+        },
+        "effects": {
+          "cash_paise": -2000000,
+          "career_xp": 10,
+          "attributes": {
+            "reputation": 8
+          },
+          "skills": {
+            "negotiation": 2
+          },
+          "schedule": [
+            {
+              "days": 60,
+              "text": "The agency partnership pays its first profit share.",
+              "effects": {
+                "cash_paise": 3500000,
+                "attributes": {
+                  "reputation": 2
+                }
+              }
+            }
+          ]
+        }
       },
       {
         "text": "Start independently with ₹5,000",
         "description": "Slower, but every decision stays yours.",
-        "requirements": {"cash_paise": 500000},
-        "effects": {"cash_paise": -500000, "attributes": {"reputation": 3, "creativity": 2}, "skills": {"marketing": 3}}
+        "requirements": {
+          "cash_paise": 500000
+        },
+        "effects": {
+          "cash_paise": -500000,
+          "attributes": {
+            "reputation": 3,
+            "creativity": 2
+          },
+          "skills": {
+            "marketing": 3
+          }
+        }
       },
       {
         "text": "Decline politely",
         "description": "Some opportunities are just someone else's to-do list.",
-        "effects": {"attributes": {"happiness": 1}}
+        "effects": {
+          "attributes": {
+            "happiness": 1
+          }
+        }
       }
     ]
   },
@@ -32,23 +72,47 @@
     "body": "Your oldest friend calls at 11:42 p.m. They need help, and they are trying very hard not to ask for it directly.",
     "icon": "heart",
     "weight": 11,
-    "trigger": {"min_cash_paise": 1000000},
+    "trigger": {
+      "min_cash_paise": 1000000
+    },
     "choices": [
       {
         "text": "Cover what they need",
         "description": "₹10,000. No invoice, no deadline.",
-        "requirements": {"cash_paise": 1000000},
-        "effects": {"cash_paise": -1000000, "attributes": {"happiness": 8, "reputation": 4}, "affection": 8, "trust": 10}
+        "requirements": {
+          "cash_paise": 1000000
+        },
+        "effects": {
+          "cash_paise": -1000000,
+          "attributes": {
+            "happiness": 8,
+            "reputation": 4
+          },
+          "affection": 8,
+          "trust": 10
+        }
       },
       {
         "text": "Listen until morning",
         "description": "You cannot fix it, but you can be there.",
-        "effects": {"energy_milli": -5000, "attributes": {"happiness": 3}, "affection": 5, "trust": 8}
+        "effects": {
+          "energy_milli": -5000,
+          "attributes": {
+            "happiness": 3
+          },
+          "affection": 5,
+          "trust": 8
+        }
       },
       {
         "text": "Text later",
         "description": "You will absolutely do it tomorrow. Probably.",
-        "effects": {"attributes": {"happiness": -4}, "trust": -6}
+        "effects": {
+          "attributes": {
+            "happiness": -4
+          },
+          "trust": -6
+        }
       }
     ]
   },
@@ -58,23 +122,44 @@
     "body": "A relative needs a short-term bridge. Family money is never just money.",
     "icon": "users",
     "weight": 8,
-    "trigger": {"min_cash_paise": 1500000},
+    "trigger": {
+      "min_cash_paise": 1500000
+    },
     "choices": [
       {
         "text": "Send ₹15,000",
         "description": "The safest option and the most expensive one.",
-        "requirements": {"cash_paise": 1500000},
-        "effects": {"cash_paise": -1500000, "attributes": {"happiness": -2, "reputation": 4}, "trust": 8}
+        "requirements": {
+          "cash_paise": 1500000
+        },
+        "effects": {
+          "cash_paise": -1500000,
+          "attributes": {
+            "happiness": -2,
+            "reputation": 4
+          },
+          "trust": 8
+        }
       },
       {
         "text": "Show up in person",
         "description": "Take the train. Bring food. Handle what you can.",
-        "effects": {"energy_milli": -12000, "attributes": {"happiness": 5}, "trust": 5}
+        "effects": {
+          "energy_milli": -12000,
+          "attributes": {
+            "happiness": 5
+          },
+          "trust": 5
+        }
       },
       {
         "text": "Say you cannot right now",
         "description": "Honest, but it will sit with you.",
-        "effects": {"attributes": {"happiness": -8}}
+        "effects": {
+          "attributes": {
+            "happiness": -8
+          }
+        }
       }
     ]
   },
@@ -84,18 +169,34 @@
     "body": "A friend has two tickets to the show everyone has been talking about. Tonight.",
     "icon": "spark",
     "weight": 9,
-    "trigger": {"min_cash_paise": 300000},
+    "trigger": {
+      "min_cash_paise": 300000
+    },
     "choices": [
       {
         "text": "Buy the tickets (₹3,000)",
         "description": "Memories do not show up on a balance sheet.",
-        "requirements": {"cash_paise": 300000},
-        "effects": {"cash_paise": -300000, "energy_milli": -10000, "attributes": {"happiness": 6}, "affection": 4}
+        "requirements": {
+          "cash_paise": 300000
+        },
+        "effects": {
+          "cash_paise": -300000,
+          "energy_milli": -10000,
+          "attributes": {
+            "happiness": 6
+          },
+          "affection": 4
+        }
       },
       {
         "text": "Stay in and save",
         "description": "A quiet night, a clear head, a slightly smug budget.",
-        "effects": {"attributes": {"discipline": 2, "happiness": -1}}
+        "effects": {
+          "attributes": {
+            "discipline": 2,
+            "happiness": -1
+          }
+        }
       }
     ]
   },
@@ -105,18 +206,35 @@
     "body": "A senior person in your field offers thirty minutes. They will order the most complicated drink on the menu.",
     "icon": "coffee",
     "weight": 9,
-    "trigger": {"min_cash_paise": 200000},
+    "trigger": {
+      "min_cash_paise": 200000
+    },
     "choices": [
       {
         "text": "Pick up the bill (₹2,000)",
         "description": "Ask good questions. Take notes. Follow up.",
-        "requirements": {"cash_paise": 200000},
-        "effects": {"cash_paise": -200000, "career_xp": 12, "attributes": {"reputation": 3}, "skills": {"communication": 2}}
+        "requirements": {
+          "cash_paise": 200000
+        },
+        "effects": {
+          "cash_paise": -200000,
+          "career_xp": 12,
+          "attributes": {
+            "reputation": 3
+          },
+          "skills": {
+            "communication": 2
+          }
+        }
       },
       {
         "text": "Reschedule",
         "description": "You have too much on your plate.",
-        "effects": {"attributes": {"happiness": -1}}
+        "effects": {
+          "attributes": {
+            "happiness": -1
+          }
+        }
       }
     ]
   },
@@ -131,12 +249,25 @@
       {
         "text": "Take the job",
         "description": "₹8,000 for a long night and a useful reference.",
-        "effects": {"energy_milli": -12000, "cash_paise": 800000, "attributes": {"reputation": 1}, "skills": {"programming": 2}}
+        "effects": {
+          "energy_milli": -12000,
+          "cash_paise": 800000,
+          "attributes": {
+            "reputation": 1
+          },
+          "skills": {
+            "programming": 2
+          }
+        }
       },
       {
         "text": "Protect your evening",
         "description": "The work will find someone else.",
-        "effects": {"attributes": {"happiness": 1}}
+        "effects": {
+          "attributes": {
+            "happiness": 1
+          }
+        }
       }
     ]
   },
@@ -146,22 +277,42 @@
     "body": "A senior colleague is assembling a small team for a high-profile push. It will be noticed. It will also consume a month.",
     "icon": "briefcase",
     "weight": 10,
-    "trigger": {"has_job": true},
+    "trigger": {
+      "has_job": true
+    },
     "choices": [
       {
         "text": "Join the push",
         "description": "Long hours, career momentum, and a body that keeps receipts.",
-        "effects": {"energy_milli": -20000, "cash_paise": 300000, "career_xp": 25, "attributes": {"health": -2, "happiness": -3, "reputation": 4}}
+        "effects": {
+          "energy_milli": -20000,
+          "cash_paise": 300000,
+          "career_xp": 25,
+          "attributes": {
+            "health": -2,
+            "happiness": -3,
+            "reputation": 4
+          }
+        }
       },
       {
         "text": "Contribute at a sustainable pace",
         "description": "Do good work without making it your entire personality.",
-        "effects": {"career_xp": 8, "attributes": {"happiness": 2}}
+        "effects": {
+          "career_xp": 8,
+          "attributes": {
+            "happiness": 2
+          }
+        }
       },
       {
         "text": "Decline",
         "description": "You have a life outside the calendar invite.",
-        "effects": {"attributes": {"happiness": 1}}
+        "effects": {
+          "attributes": {
+            "happiness": 1
+          }
+        }
       }
     ]
   },
@@ -171,18 +322,33 @@
     "body": "A routine checkup turns into a longer conversation. Nothing catastrophic, but the body has started sending invoices.",
     "icon": "heart",
     "weight": 8,
-    "trigger": {"health_max": 70},
+    "trigger": {
+      "health_max": 70
+    },
     "choices": [
       {
         "text": "See a specialist (₹5,000)",
         "description": "Take it seriously and fix what can be fixed.",
-        "requirements": {"cash_paise": 500000},
-        "effects": {"cash_paise": -500000, "attributes": {"health": 10, "happiness": 2}}
+        "requirements": {
+          "cash_paise": 500000
+        },
+        "effects": {
+          "cash_paise": -500000,
+          "attributes": {
+            "health": 10,
+            "happiness": 2
+          }
+        }
       },
       {
         "text": "Ignore it for now",
         "description": "You are busy. That is the whole problem.",
-        "effects": {"attributes": {"health": -6, "happiness": -2}}
+        "effects": {
+          "attributes": {
+            "health": -6,
+            "happiness": -2
+          }
+        }
       }
     ]
   },
@@ -192,18 +358,49 @@
     "body": "A local incubator runs an open pitch night. The room is small, but the people in it matter.",
     "icon": "spark",
     "weight": 8,
-    "trigger": {"skill_min": {"programming": 15}},
+    "trigger": {
+      "skill_min": {
+        "programming": 15
+      }
+    },
     "choices": [
       {
         "text": "Pitch your idea",
         "description": "Spend ₹3,000 on a prototype, then stand in the light.",
-        "requirements": {"cash_paise": 300000, "min_energy_milli": 20000},
-        "effects": {"cash_paise": -300000, "energy_milli": -20000, "career_xp": 20, "attributes": {"reputation": 8}, "schedule": [{"days": 45, "text": "A pitch-night judge sends a small consulting contract.", "effects": {"cash_paise": 4000000, "attributes": {"reputation": 3}}}]}
+        "requirements": {
+          "cash_paise": 300000,
+          "min_energy_milli": 20000
+        },
+        "effects": {
+          "cash_paise": -300000,
+          "energy_milli": -20000,
+          "career_xp": 20,
+          "attributes": {
+            "reputation": 8
+          },
+          "schedule": [
+            {
+              "days": 45,
+              "text": "A pitch-night judge sends a small consulting contract.",
+              "effects": {
+                "cash_paise": 4000000,
+                "attributes": {
+                  "reputation": 3
+                }
+              }
+            }
+          ]
+        }
       },
       {
         "text": "Watch and take notes",
         "description": "You learn something without spending anything.",
-        "effects": {"energy_milli": -5000, "skills": {"programming": 1}}
+        "effects": {
+          "energy_milli": -5000,
+          "skills": {
+            "programming": 1
+          }
+        }
       }
     ]
   },
@@ -213,23 +410,46 @@
     "body": "A key client has discovered the gap between what they bought and what they thought they bought. The invoice is already late.",
     "icon": "briefcase",
     "weight": 10,
-    "trigger": {"has_business": true},
+    "trigger": {
+      "has_business": true
+    },
     "choices": [
       {
         "text": "Fix it properly (₹6,000)",
         "description": "Eat the cost. Keep the relationship. Learn the lesson.",
-        "requirements": {"cash_paise": 600000},
-        "effects": {"cash_paise": -600000, "business_reputation": 3, "skills": {"negotiation": 1}}
+        "requirements": {
+          "cash_paise": 600000
+        },
+        "effects": {
+          "cash_paise": -600000,
+          "business_reputation": 3,
+          "skills": {
+            "negotiation": 1
+          }
+        }
       },
       {
         "text": "Hold the line",
         "description": "The contract is the contract. The relationship may not survive it.",
-        "effects": {"business_reputation": -3, "attributes": {"happiness": -2}}
+        "effects": {
+          "business_reputation": -3,
+          "attributes": {
+            "happiness": -2
+          }
+        }
       },
       {
         "text": "Blame the team",
         "description": "Fast, cheap, and corrosive.",
-        "effects": {"business_reputation": -5, "attributes": {"happiness": -3}, "skills": {"management": -1}}
+        "effects": {
+          "business_reputation": -5,
+          "attributes": {
+            "happiness": -3
+          },
+          "skills": {
+            "management": -1
+          }
+        }
       }
     ]
   },
@@ -239,23 +459,40 @@
     "body": "Someone younger, hungrier, and better funded has opened two streets away. Their sign is very bright.",
     "icon": "chart",
     "weight": 9,
-    "trigger": {"has_business": true},
+    "trigger": {
+      "has_business": true
+    },
     "choices": [
       {
         "text": "Run a campaign (₹10,000)",
         "description": "Remind the neighbourhood why they chose you.",
-        "requirements": {"cash_paise": 1000000},
-        "effects": {"cash_paise": -1000000, "business_reputation": 4, "skills": {"marketing": 2}}
+        "requirements": {
+          "cash_paise": 1000000
+        },
+        "effects": {
+          "cash_paise": -1000000,
+          "business_reputation": 4,
+          "skills": {
+            "marketing": 2
+          }
+        }
       },
       {
         "text": "Differentiate the product",
         "description": "Do not compete on price. Compete on the thing they cannot copy.",
-        "effects": {"attributes": {"creativity": 2}, "business_reputation": 1}
+        "effects": {
+          "attributes": {
+            "creativity": 2
+          },
+          "business_reputation": 1
+        }
       },
       {
         "text": "Ignore them",
         "description": "Focus on your own customers.",
-        "effects": {"business_reputation": -3}
+        "effects": {
+          "business_reputation": -3
+        }
       }
     ]
   },
@@ -265,18 +502,44 @@
     "body": "One of your employees has an idea. It is either genuinely good or the result of too much coffee. Possibly both.",
     "icon": "users",
     "weight": 8,
-    "trigger": {"employee_count_min": 1},
+    "trigger": {
+      "employee_count_min": 1
+    },
     "choices": [
       {
         "text": "Fund a small pilot (₹8,000)",
         "description": "Give them a budget and a deadline.",
-        "requirements": {"cash_paise": 800000},
-        "effects": {"cash_paise": -800000, "business_reputation": 3, "skills": {"management": 2}, "schedule": [{"days": 30, "text": "The employee's pilot experiment turns a small profit.", "effects": {"cash_paise": 3000000}}]}
+        "requirements": {
+          "cash_paise": 800000
+        },
+        "effects": {
+          "cash_paise": -800000,
+          "business_reputation": 3,
+          "skills": {
+            "management": 2
+          },
+          "schedule": [
+            {
+              "days": 30,
+              "text": "The employee's pilot experiment turns a small profit.",
+              "effects": {
+                "cash_paise": 3000000
+              }
+            }
+          ]
+        }
       },
       {
         "text": "Listen and take notes",
         "description": "The idea may still be useful later.",
-        "effects": {"attributes": {"happiness": 2}, "skills": {"management": 1}}
+        "effects": {
+          "attributes": {
+            "happiness": 2
+          },
+          "skills": {
+            "management": 1
+          }
+        }
       }
     ]
   },
@@ -286,18 +549,40 @@
     "body": "A family friend is selling a small plot before it hits the open market. The price is fair if you can move quickly.",
     "icon": "home",
     "weight": 6,
-    "trigger": {"min_cash_paise": 10000000},
+    "trigger": {
+      "min_cash_paise": 10000000
+    },
     "choices": [
       {
         "text": "Invest ₹1,00,000",
         "description": "Illiquid, boring, and potentially useful.",
-        "requirements": {"cash_paise": 10000000},
-        "effects": {"cash_paise": -10000000, "attributes": {"reputation": 2}, "schedule": [{"days": 90, "text": "The plot sells to a developer at a modest profit.", "effects": {"cash_paise": 15000000}}]}
+        "requirements": {
+          "cash_paise": 10000000
+        },
+        "effects": {
+          "cash_paise": -10000000,
+          "attributes": {
+            "reputation": 2
+          },
+          "schedule": [
+            {
+              "days": 90,
+              "text": "The plot sells to a developer at a modest profit.",
+              "effects": {
+                "cash_paise": 15000000
+              }
+            }
+          ]
+        }
       },
       {
         "text": "Pass",
         "description": "Keep the cash liquid and the options open.",
-        "effects": {"attributes": {"discipline": 1}}
+        "effects": {
+          "attributes": {
+            "discipline": 1
+          }
+        }
       }
     ]
   },
@@ -307,17 +592,29 @@
     "body": "An old friend sends a photo from a trip you took together and asks if you are free this week.",
     "icon": "heart",
     "weight": 8,
-    "trigger": {"relationship_active": true},
+    "trigger": {
+      "relationship_active": true
+    },
     "choices": [
       {
         "text": "Make time",
         "description": "Some friendships need maintenance, not a reason.",
-        "effects": {"energy_milli": -8000, "affection": 12, "trust": 6, "attributes": {"happiness": 3}}
+        "effects": {
+          "energy_milli": -8000,
+          "affection": 12,
+          "trust": 6,
+          "attributes": {
+            "happiness": 3
+          }
+        }
       },
       {
         "text": "Send a long message instead",
         "description": "Warm, honest, and insufficient.",
-        "effects": {"affection": 3, "trust": 2}
+        "effects": {
+          "affection": 3,
+          "trust": 2
+        }
       }
     ]
   },
@@ -327,17 +624,32 @@
     "body": "You have been running on momentum and caffeine. Your body has stopped accepting the exchange rate.",
     "icon": "coffee",
     "weight": 8,
-    "trigger": {"happiness_max": 55},
+    "trigger": {
+      "happiness_max": 55
+    },
     "choices": [
       {
         "text": "Take a real break",
         "description": "A few days offline. The work will survive. You should too.",
-        "effects": {"energy_milli": 30000, "attributes": {"happiness": 8, "health": 3}, "cash_paise": -200000}
+        "effects": {
+          "energy_milli": 30000,
+          "attributes": {
+            "happiness": 8,
+            "health": 3
+          },
+          "cash_paise": -200000
+        }
       },
       {
         "text": "Push through",
         "description": "Deadlines do not care about your nervous system.",
-        "effects": {"career_xp": 20, "attributes": {"health": -5, "happiness": -5}}
+        "effects": {
+          "career_xp": 20,
+          "attributes": {
+            "health": -5,
+            "happiness": -5
+          }
+        }
       }
     ]
   },
@@ -347,17 +659,31 @@
     "body": "Something you made is suddenly everywhere. The attention is real, the window is short, and your phone will not stop buzzing.",
     "icon": "spark",
     "weight": 6,
-    "trigger": {"reputation_min": 25},
+    "trigger": {
+      "reputation_min": 25
+    },
     "choices": [
       {
         "text": "Capitalize on it",
         "description": "Post, reply, follow up. Convert attention into something durable.",
-        "effects": {"energy_milli": -10000, "cash_paise": 1000000, "attributes": {"reputation": 3}, "business_reputation": 5}
+        "effects": {
+          "energy_milli": -10000,
+          "cash_paise": 1000000,
+          "attributes": {
+            "reputation": 3
+          },
+          "business_reputation": 5
+        }
       },
       {
         "text": "Stay quiet",
         "description": "Protect your peace and let the moment pass.",
-        "effects": {"attributes": {"happiness": 2, "reputation": -1}}
+        "effects": {
+          "attributes": {
+            "happiness": 2,
+            "reputation": -1
+          }
+        }
       }
     ]
   },
@@ -367,18 +693,38 @@
     "body": "A foundation invites you to its annual dinner. The ticket price is a donation. The room is full of people who remember names.",
     "icon": "users",
     "weight": 6,
-    "trigger": {"min_cash_paise": 2000000, "reputation_min": 20},
+    "trigger": {
+      "min_cash_paise": 2000000,
+      "reputation_min": 20
+    },
     "choices": [
       {
         "text": "Donate ₹20,000",
         "description": "A real contribution, with useful company attached.",
-        "requirements": {"cash_paise": 2000000},
-        "effects": {"cash_paise": -2000000, "attributes": {"reputation": 10, "happiness": 4}, "skills": {"communication": 2}}
+        "requirements": {
+          "cash_paise": 2000000
+        },
+        "effects": {
+          "cash_paise": -2000000,
+          "attributes": {
+            "reputation": 10,
+            "happiness": 4
+          },
+          "skills": {
+            "communication": 2
+          }
+        }
       },
       {
         "text": "Volunteer instead",
         "description": "Show up early and help with the chairs.",
-        "effects": {"energy_milli": -10000, "attributes": {"reputation": 3, "happiness": 2}}
+        "effects": {
+          "energy_milli": -10000,
+          "attributes": {
+            "reputation": 3,
+            "happiness": 2
+          }
+        }
       },
       {
         "text": "Decline",
@@ -398,13 +744,27 @@
       {
         "text": "Enroll (₹3,000)",
         "description": "A structured push through the thing you keep almost learning.",
-        "requirements": {"cash_paise": 300000, "min_energy_milli": 10000},
-        "effects": {"cash_paise": -300000, "energy_milli": -10000, "skills": {"programming": 5}}
+        "requirements": {
+          "cash_paise": 300000,
+          "min_energy_milli": 10000
+        },
+        "effects": {
+          "cash_paise": -300000,
+          "energy_milli": -10000,
+          "skills": {
+            "programming": 5
+          }
+        }
       },
       {
         "text": "Read the syllabus and self-study",
         "description": "The material is out there. The discipline is the hard part.",
-        "effects": {"attributes": {"intelligence": 2, "discipline": 1}}
+        "effects": {
+          "attributes": {
+            "intelligence": 2,
+            "discipline": 1
+          }
+        }
       }
     ]
   },
@@ -419,18 +779,38 @@
       {
         "text": "Negotiate the increase (₹4,000)",
         "description": "Get a six-month commitment and a slightly less painful number.",
-        "requirements": {"cash_paise": 400000},
-        "effects": {"cash_paise": -400000, "skills": {"negotiation": 2}, "attributes": {"happiness": -1}}
+        "requirements": {
+          "cash_paise": 400000
+        },
+        "effects": {
+          "cash_paise": -400000,
+          "skills": {
+            "negotiation": 2
+          },
+          "attributes": {
+            "happiness": -1
+          }
+        }
       },
       {
         "text": "Start looking for a cheaper place",
         "description": "Boxes, deposits, and the strange hope of a better kitchen.",
-        "effects": {"energy_milli": -12000, "attributes": {"happiness": -2, "discipline": 1}}
+        "effects": {
+          "energy_milli": -12000,
+          "attributes": {
+            "happiness": -2,
+            "discipline": 1
+          }
+        }
       },
       {
         "text": "Accept it quietly",
         "description": "Less friction, less money.",
-        "effects": {"attributes": {"happiness": -3}}
+        "effects": {
+          "attributes": {
+            "happiness": -3
+          }
+        }
       }
     ]
   },
@@ -445,13 +825,27 @@
       {
         "text": "Go with someone (₹1,000)",
         "description": "Walk slowly. Eat too much. Let the evening be enough.",
-        "requirements": {"cash_paise": 100000},
-        "effects": {"cash_paise": -100000, "attributes": {"happiness": 6}, "affection": 6}
+        "requirements": {
+          "cash_paise": 100000
+        },
+        "effects": {
+          "cash_paise": -100000,
+          "attributes": {
+            "happiness": 6
+          },
+          "affection": 6
+        }
       },
       {
         "text": "Work through it",
         "description": "The city celebrates outside your window while you clear the queue.",
-        "effects": {"cash_paise": 200000, "career_xp": 5, "attributes": {"happiness": -1}}
+        "effects": {
+          "cash_paise": 200000,
+          "career_xp": 5,
+          "attributes": {
+            "happiness": -1
+          }
+        }
       }
     ]
   }

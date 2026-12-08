@@ -7,8 +7,13 @@
     "energy_milli": 15000,
     "earn_paise": 50000,
     "effects": {
-      "attributes": {"discipline": 1},
-      "skills": {"programming": 1, "negotiation": 1},
+      "attributes": {
+        "discipline": 1
+      },
+      "skills": {
+        "programming": 1,
+        "negotiation": 1
+      },
       "career_xp": 3,
       "happiness": -1
     }
@@ -20,7 +25,10 @@
     "icon": "book",
     "energy_milli": 12000,
     "effects": {
-      "attributes": {"intelligence": 2, "discipline": 1}
+      "attributes": {
+        "intelligence": 2,
+        "discipline": 1
+      }
     }
   },
   {
@@ -30,7 +38,11 @@
     "icon": "dumbbell",
     "energy_milli": 14000,
     "effects": {
-      "attributes": {"health": 3, "happiness": 1, "discipline": 1}
+      "attributes": {
+        "health": 3,
+        "happiness": 1,
+        "discipline": 1
+      }
     }
   },
   {
@@ -41,8 +53,14 @@
     "energy_milli": 12000,
     "cost_paise": 25000,
     "effects": {
-      "attributes": {"charisma": 2, "reputation": 1, "happiness": 1},
-      "skills": {"communication": 1}
+      "attributes": {
+        "charisma": 2,
+        "reputation": 1,
+        "happiness": 1
+      },
+      "skills": {
+        "communication": 1
+      }
     }
   },
   {
@@ -53,8 +71,13 @@
     "energy_milli": 12000,
     "cost_paise": 10000,
     "effects": {
-      "attributes": {"reputation": 3, "happiness": 2},
-      "skills": {"communication": 1}
+      "attributes": {
+        "reputation": 3,
+        "happiness": 2
+      },
+      "skills": {
+        "communication": 1
+      }
     }
   }
 ]

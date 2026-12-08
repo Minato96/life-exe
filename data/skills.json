@@ -1,10 +1,82 @@
 [
-  {"id":"programming","name":"Programming","description":"Turn ideas into working software.","primary_attribute":"intelligence","course_cost_paise":300000,"course_energy_milli":10000,"course_gain":5,"icon":"laptop"},
-  {"id":"communication","name":"Communication","description":"Make complex things land clearly.","primary_attribute":"charisma","course_cost_paise":150000,"course_energy_milli":8000,"course_gain":6,"icon":"users"},
-  {"id":"management","name":"Management","description":"Turn a group of people into a team.","primary_attribute":"discipline","course_cost_paise":250000,"course_energy_milli":10000,"course_gain":5,"icon":"briefcase"},
-  {"id":"marketing","name":"Marketing","description":"Find the people who need what you make.","primary_attribute":"creativity","course_cost_paise":180000,"course_energy_milli":9000,"course_gain":5,"icon":"spark"},
-  {"id":"finance","name":"Finance","description":"Read the numbers before they read you.","primary_attribute":"intelligence","course_cost_paise":220000,"course_energy_milli":9000,"course_gain":5,"icon":"chart"},
-  {"id":"negotiation","name":"Negotiation","description":"Create value without leaving the table.","primary_attribute":"charisma","course_cost_paise":200000,"course_energy_milli":8000,"course_gain":5,"icon":"briefcase"},
-  {"id":"creativity","name":"Creativity","description":"Connect unrelated things until they work.","primary_attribute":"creativity","course_cost_paise":160000,"course_energy_milli":9000,"course_gain":5,"icon":"spark"},
-  {"id":"operations","name":"Operations","description":"Make the machine run without heroics.","primary_attribute":"discipline","course_cost_paise":240000,"course_energy_milli":10000,"course_gain":5,"icon":"chart"}
+  {
+    "id": "programming",
+    "name": "Programming",
+    "description": "Turn ideas into working software.",
+    "primary_attribute": "intelligence",
+    "course_cost_paise": 300000,
+    "course_energy_milli": 10000,
+    "course_gain": 5,
+    "icon": "laptop"
+  },
+  {
+    "id": "communication",
+    "name": "Communication",
+    "description": "Make complex things land clearly.",
+    "primary_attribute": "charisma",
+    "course_cost_paise": 150000,
+    "course_energy_milli": 8000,
+    "course_gain": 6,
+    "icon": "users"
+  },
+  {
+    "id": "management",
+    "name": "Management",
+    "description": "Turn a group of people into a team.",
+    "primary_attribute": "discipline",
+    "course_cost_paise": 250000,
+    "course_energy_milli": 10000,
+    "course_gain": 5,
+    "icon": "briefcase"
+  },
+  {
+    "id": "marketing",
+    "name": "Marketing",
+    "description": "Find the people who need what you make.",
+    "primary_attribute": "creativity",
+    "course_cost_paise": 180000,
+    "course_energy_milli": 9000,
+    "course_gain": 5,
+    "icon": "spark"
+  },
+  {
+    "id": "finance",
+    "name": "Finance",
+    "description": "Read the numbers before they read you.",
+    "primary_attribute": "intelligence",
+    "course_cost_paise": 220000,
+    "course_energy_milli": 9000,
+    "course_gain": 5,
+    "icon": "chart"
+  },
+  {
+    "id": "negotiation",
+    "name": "Negotiation",
+    "description": "Create value without leaving the table.",
+    "primary_attribute": "charisma",
+    "course_cost_paise": 200000,
+    "course_energy_milli": 8000,
+    "course_gain": 5,
+    "icon": "briefcase"
+  },
+  {
+    "id": "creativity",
+    "name": "Creativity",
+    "description": "Connect unrelated things until they work.",
+    "primary_attribute": "creativity",
+    "course_cost_paise": 160000,
+    "course_energy_milli": 9000,
+    "course_gain": 5,
+    "icon": "spark"
+  },
+  {
+    "id": "leadership",
+    "name": "Leadership",
+    "description": "Make the people around you more capable than they were yesterday.",
+    "primary_attribute": "discipline",
+    "course_cost_paise": 260000,
+    "course_energy_milli": 10000,
+    "course_gain": 5,
+    "icon": "users"
+  }
 ]
