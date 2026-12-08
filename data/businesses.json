@@ -1,0 +1,62 @@
+[
+  {
+    "id": "freelance_agency",
+    "name": "Freelance Agency",
+    "tagline": "A desk, three clients, and a very optimistic invoice template.",
+    "description": "A small creative and technical agency. Low overhead, fast cash, fragile clients.",
+    "icon": "laptop",
+    "cost_paise": 1250000,
+    "base_revenue_paise_per_day": 300000,
+    "base_operating_paise_per_day": 60000,
+    "base_reputation": 10,
+    "max_employees": 3,
+    "employee_ids": ["junior_freelancer", "account_manager", "ops_lead"],
+    "upgrades": [
+      {"name": "Shared Workspace", "description": "A real address and a door that locks.", "cost_paise": 250000, "revenue_bonus_paise_per_day": 50000, "operating_bonus_paise_per_day": 10000, "reputation_bonus": 2},
+      {"name": "Client CRM", "description": "Remember every promise before the client does.", "cost_paise": 600000, "revenue_bonus_paise_per_day": 70000, "operating_bonus_paise_per_day": 15000, "reputation_bonus": 3},
+      {"name": "Retainer Packages", "description": "Predictable work. Predictable invoices. Slightly less chaos.", "cost_paise": 1500000, "revenue_bonus_paise_per_day": 100000, "operating_bonus_paise_per_day": 20000, "reputation_bonus": 4},
+      {"name": "Specialist Team", "description": "Hire people who make the work look easy.", "cost_paise": 3500000, "revenue_bonus_paise_per_day": 150000, "operating_bonus_paise_per_day": 30000, "reputation_bonus": 5},
+      {"name": "Agency Brand", "description": "Clients start calling you instead of the other way around.", "cost_paise": 8000000, "revenue_bonus_paise_per_day": 250000, "operating_bonus_paise_per_day": 50000, "reputation_bonus": 8}
+    ]
+  },
+  {
+    "id": "retail_store",
+    "name": "Retail Store",
+    "tagline": "A shopfront with a bell above the door and a spreadsheet behind the counter.",
+    "description": "Inventory, footfall, and staffing. A dependable local profit engine.",
+    "icon": "home",
+    "cost_paise": 5000000,
+    "base_revenue_paise_per_day": 1200000,
+    "base_operating_paise_per_day": 400000,
+    "base_reputation": 12,
+    "max_employees": 3,
+    "employee_ids": ["sales_associate", "inventory_clerk", "store_supervisor", "ops_lead"],
+    "upgrades": [
+      {"name": "Window Display", "description": "Make people stop walking.", "cost_paise": 1000000, "revenue_bonus_paise_per_day": 200000, "operating_bonus_paise_per_day": 50000, "reputation_bonus": 2},
+      {"name": "Loyalty Cards", "description": "Turn a purchase into a habit.", "cost_paise": 2500000, "revenue_bonus_paise_per_day": 300000, "operating_bonus_paise_per_day": 70000, "reputation_bonus": 3},
+      {"name": "Second Counter", "description": "Shorter queues, more baskets.", "cost_paise": 6000000, "revenue_bonus_paise_per_day": 500000, "operating_bonus_paise_per_day": 100000, "reputation_bonus": 4},
+      {"name": "Online Pickup", "description": "The high street, now with a shopping cart.", "cost_paise": 14000000, "revenue_bonus_paise_per_day": 800000, "operating_bonus_paise_per_day": 150000, "reputation_bonus": 5},
+      {"name": "Flagship Renovation", "description": "A store people photograph before they enter.", "cost_paise": 30000000, "revenue_bonus_paise_per_day": 1200000, "operating_bonus_paise_per_day": 200000, "reputation_bonus": 8}
+    ]
+  },
+  {
+    "id": "software_startup",
+    "name": "Software Startup",
+    "tagline": "A product, a pitch deck, and a server bill that arrives without mercy.",
+    "description": "High fixed costs, high ceiling. Build once; let the meters run.",
+    "icon": "spark",
+    "cost_paise": 20000000,
+    "base_revenue_paise_per_day": 5000000,
+    "base_operating_paise_per_day": 2000000,
+    "base_reputation": 15,
+    "max_employees": 3,
+    "employee_ids": ["junior_engineer", "product_marketer", "senior_engineer", "customer_success", "ops_lead"],
+    "upgrades": [
+      {"name": "Usage Analytics", "description": "Find out which button people actually press.", "cost_paise": 4000000, "revenue_bonus_paise_per_day": 800000, "operating_bonus_paise_per_day": 200000, "reputation_bonus": 2},
+      {"name": "Team Plan", "description": "Sell to the whole company, not just one desk.", "cost_paise": 10000000, "revenue_bonus_paise_per_day": 1200000, "operating_bonus_paise_per_day": 300000, "reputation_bonus": 3},
+      {"name": "API Platform", "description": "Let other products depend on you.", "cost_paise": 25000000, "revenue_bonus_paise_per_day": 2000000, "operating_bonus_paise_per_day": 500000, "reputation_bonus": 4},
+      {"name": "Enterprise Sales", "description": "Long contracts, longer procurement calls.", "cost_paise": 60000000, "revenue_bonus_paise_per_day": 3000000, "operating_bonus_paise_per_day": 800000, "reputation_bonus": 6},
+      {"name": "Category Leader", "description": "Become the default answer to the question.", "cost_paise": 150000000, "revenue_bonus_paise_per_day": 5000000, "operating_bonus_paise_per_day": 1200000, "reputation_bonus": 10}
+    ]
+  }
+]

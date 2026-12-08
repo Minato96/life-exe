@@ -1,0 +1,12 @@
+[
+  {"id":"first_job","title":"Employed","description":"Accept your first job.","icon":"briefcase","condition":{"type":"has_job"}},
+  {"id":"first_skill","title":"Deliberate Practice","description":"Raise any skill to 10.","icon":"book","condition":{"type":"any_skill_min","value":10}},
+  {"id":"liquid_10k","title":"Ten Thousand","description":"Hold ₹10,000 in cash and savings.","icon":"cash","condition":{"type":"liquid_min","value":1000000}},
+  {"id":"first_business","title":"Founder Mode","description":"Acquire your first business.","icon":"spark","condition":{"type":"business_count_min","value":1}},
+  {"id":"first_employee","title":"Payroll","description":"Hire your first employee.","icon":"users","condition":{"type":"employee_count_min","value":1}},
+  {"id":"positive_cashflow","title":"Money Sleeps","description":"Own a business with positive daily net profit.","icon":"chart","condition":{"type":"passive_min","value":1}},
+  {"id":"first_property","title":"On Paper","description":"Buy your first property.","icon":"home","condition":{"type":"property_count_min","value":1}},
+  {"id":"romance","title":"Something Real","description":"Reach the Dating stage with your partner.","icon":"heart","condition":{"type":"relationship_stage_min","value":2}},
+  {"id":"life_partner","title":"Choose Each Other","description":"Reach the Partner stage.","icon":"heart","condition":{"type":"relationship_stage_min","value":3}},
+  {"id":"net_worth_1l","title":"Six Figures","description":"Reach a net worth of ₹1,00,000.","icon":"cash","condition":{"type":"net_worth_min","value":10000000}}
+]

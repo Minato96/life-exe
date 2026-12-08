@@ -1,0 +1,47 @@
+{
+  "names": ["Maya", "Arjun", "Ishaan", "Noor", "Rhea", "Kabir", "Anaya", "Dev", "Sana", "Vihaan"],
+  "stage_names": ["Acquaintance", "Friend", "Dating", "Partner"],
+  "commit_thresholds": [20, 50, 80],
+  "actions": [
+    {
+      "id": "meet",
+      "title": "Meet Someone",
+      "description": "Say hello. The entire species runs on this trick.",
+      "energy_milli": 5000,
+      "cost_paise": 0,
+      "affection": 5,
+      "trust": 5,
+      "happiness": 2
+    },
+    {
+      "id": "spend_time",
+      "title": "Spend Time",
+      "description": "A long walk and a shared plate of something fried.",
+      "energy_milli": 10000,
+      "cost_paise": 30000,
+      "affection": 6,
+      "trust": 3,
+      "happiness": 2
+    },
+    {
+      "id": "heart_to_heart",
+      "title": "Heart-to-Heart",
+      "description": "The conversation you have been avoiding, in the best way.",
+      "energy_milli": 15000,
+      "cost_paise": 0,
+      "affection": 4,
+      "trust": 7,
+      "happiness": 3
+    },
+    {
+      "id": "commit",
+      "title": "Make It Official",
+      "description": "Say what this is. Then live like you meant it.",
+      "energy_milli": 8000,
+      "cost_paise": 50000,
+      "affection": 2,
+      "trust": 2,
+      "happiness": 4
+    }
+  ]
+}
