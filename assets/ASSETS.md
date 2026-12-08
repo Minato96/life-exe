@@ -2,7 +2,7 @@
 
 Everything shipped under `assets/` is original work or openly licensed. The
 authoritative per-file provenance table is
-[`ASSET_REGISTER.csv`](ASSET_REGISTER.csv). No paid assets, stock-photo packs,
+[`ASSET_REGISTER.csv`](../docs/ASSET_REGISTER.csv). No paid assets, stock-photo packs,
 competitor artwork or downloaded proprietary UI are included.
 
 ## Runtime asset families
