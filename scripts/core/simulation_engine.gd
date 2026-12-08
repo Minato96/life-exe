@@ -1,0 +1,1189 @@
+class_name SimulationEngine
+extends RefCounted
+
+## Deterministic, headless life + economy simulation. All time is injected;
+## all money goes through EconomyService; all content comes from ContentDB.
+## UI must not duplicate or override any rule in this file.
+
+const DAY_SECONDS := 86400
+const MAX_FEED := 30
+const MAX_EVENT_HISTORY := 40
+
+var content: ContentDB
+var economy: EconomyService
+var state: GameState
+
+
+func _init(content_db: ContentDB, economy_service: EconomyService) -> void:
+	content = content_db
+	economy = economy_service
+
+
+# ---------------------------------------------------------------------------
+# Lifecycle
+# ---------------------------------------------------------------------------
+
+func create_life(player_name: String, background_id: String, seed: int, now_unix: int) -> GameState:
+	var bg: Dictionary = content.background_by_id.get(background_id, {})
+	if bg.is_empty():
+		bg = content.backgrounds[0]
+		background_id = str(bg.get("id", "ordinary"))
+	var clean_name := player_name.strip_edges()
+	if clean_name.is_empty():
+		clean_name = "Alex"
+	if clean_name.length() > 24:
+		clean_name = clean_name.substr(0, 24)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var attrs: Dictionary = {}
+	for attr in ContentDB.REQUIRED_ATTRIBUTES:
+		var pair: Array = bg.get("attribute_ranges", {}).get(attr, [50, 50])
+		attrs[attr] = rng.randi_range(int(pair[0]), int(pair[1]))
+	var skills: Dictionary = {}
+	for skill in content.skills:
+		skills[str(skill.get("id", ""))] = 0
+	for skill_id in bg.get("starting_skills", {}):
+		skills[str(skill_id)] = clampi(int(bg["starting_skills"][skill_id]), 0, 100)
+	var businesses: Dictionary = {}
+	for biz in content.businesses:
+		businesses[str(biz.get("id", ""))] = {
+			"owned": false, "upgrade_level": 0, "employees": [],
+			"book_value_paise": 0, "reputation": 0,
+		}
+	var properties: Dictionary = {}
+	for prop in content.properties:
+		properties[str(prop.get("id", ""))] = {
+			"owned": false, "purchase_price_paise": 0, "purchased_sim_second": 0,
+		}
+	var data := {
+		"run": {
+			"name": clean_name,
+			"background_id": background_id,
+			"seed": seed,
+			"attributes": attrs,
+			"skills": skills,
+			"cash_paise": int(bg.get("cash_paise", 0)),
+			"savings_paise": 0,
+			"pending_income_paise": 0,
+			"pending_source": "",
+			"energy_milli": 0,
+			"career": {"job_id": "", "career_xp": 0, "total_shifts": 0, "total_earnings_paise": 0},
+			"businesses": businesses,
+			"properties": properties,
+			"relationship": {
+				"active": false, "name": "", "affection": 0, "trust": 0,
+				"compatibility": 0, "stage": 0, "met_sim_second": 0,
+			},
+			"achievements": [],
+			"actions_taken": 0,
+			"work_shifts": 0,
+			"upgrade_count": 0,
+			"event_count": 0,
+			"lifetime_earned_paise": 0,
+			"lifetime_spent_paise": 0,
+			"liabilities_paise": 0,
+			"feed": [],
+		},
+		"world": {
+			"sim_seconds": 0,
+			"started_at_unix": now_unix,
+			"delayed_effects": [],
+			"event_history": [],
+			"event_attempt": 0,
+			"event_cooldown": 0,
+			"pending_event": {},
+			"tutorial_seen": false,
+		},
+		"meta": {
+			"currency": "INR",
+			"sound": true,
+			"music": true,
+			"haptics": true,
+			"reduced_motion": false,
+			"ledger": [],
+			"created_at_unix": now_unix,
+			"save_count": 0,
+			"goals": _new_goals(now_unix),
+		},
+		"clock": {
+			"last_tick_unix": now_unix,
+			"income_remainder": 0,
+			"last_interest_day": 0,
+			"interest_remainder": 0,
+			"energy_remainder": 0,
+			"anomalies": 0,
+		},
+	}
+	state = GameState.new(data)
+	var run := state.run()
+	run["energy_milli"] = max_energy_milli(state)
+	_feed("A new life begins. Age 18. Background: %s." % str(bg.get("name", "Unknown")), "system")
+	return state
+
+
+func ensure_defaults(target: GameState) -> void:
+	state = target
+	var run := state.run()
+	var world := state.world()
+	var meta := state.meta()
+	var clock := state.clock()
+	if run.is_empty():
+		run["attributes"] = {}
+		run["skills"] = {}
+		run["cash_paise"] = 0
+		run["savings_paise"] = 0
+		run["pending_income_paise"] = 0
+		run["name"] = "Alex"
+		run["background_id"] = "ordinary"
+		run["seed"] = 1
+		run["career"] = {"job_id": "", "career_xp": 0, "total_shifts": 0, "total_earnings_paise": 0}
+		run["businesses"] = {}
+		run["properties"] = {}
+		run["achievements"] = []
+		run["feed"] = []
+		run["relationship"] = {"active": false, "name": "", "affection": 0, "trust": 0, "compatibility": 0, "stage": 0, "met_sim_second": 0}
+		run["energy_milli"] = 0
+		run["actions_taken"] = 0
+		run["work_shifts"] = 0
+		run["upgrade_count"] = 0
+		run["event_count"] = 0
+		run["lifetime_earned_paise"] = 0
+		run["lifetime_spent_paise"] = 0
+		run["liabilities_paise"] = 0
+	for attr in ContentDB.REQUIRED_ATTRIBUTES:
+		if not run.get("attributes", {}).has(attr):
+			run["attributes"][attr] = 50
+	for skill in ContentDB.REQUIRED_SKILLS:
+		if not run.get("skills", {}).has(skill):
+			run["skills"][skill] = 0
+	if not (run.get("career") is Dictionary):
+		run["career"] = {"job_id": "", "career_xp": 0, "total_shifts": 0, "total_earnings_paise": 0}
+	if not (run.get("businesses") is Dictionary):
+		run["businesses"] = {}
+	for biz in content.businesses:
+		var biz_id := str(biz.get("id", ""))
+		if not run["businesses"].has(biz_id):
+			run["businesses"][biz_id] = {"owned": false, "upgrade_level": 0, "employees": [], "book_value_paise": 0, "reputation": 0}
+		else:
+			var biz_state: Dictionary = run["businesses"][biz_id]
+			if not biz_state.has("employees"):
+				biz_state["employees"] = []
+			if not biz_state.has("book_value_paise"):
+				biz_state["book_value_paise"] = int(biz.get("cost_paise", 0)) if bool(biz_state.get("owned", false)) else 0
+			if not biz_state.has("reputation"):
+				biz_state["reputation"] = int(biz.get("base_reputation", 0)) if bool(biz_state.get("owned", false)) else 0
+	if not (run.get("properties") is Dictionary):
+		run["properties"] = {}
+	for prop in content.properties:
+		var prop_id := str(prop.get("id", ""))
+		if not run["properties"].has(prop_id):
+			run["properties"][prop_id] = {"owned": false, "purchase_price_paise": 0, "purchased_sim_second": 0}
+	if not (run.get("relationship") is Dictionary):
+		run["relationship"] = {"active": false, "name": "", "affection": 0, "trust": 0, "compatibility": 0, "stage": 0, "met_sim_second": 0}
+	if not run["relationship"].has("compatibility"):
+		run["relationship"]["compatibility"] = 0
+	if not (run.get("achievements") is Array):
+		run["achievements"] = []
+	if not (run.get("feed") is Array):
+		run["feed"] = []
+	for key in ["actions_taken", "work_shifts", "upgrade_count", "event_count", "lifetime_earned_paise", "lifetime_spent_paise", "liabilities_paise"]:
+		if not run.has(key):
+			run[key] = 0
+	if world.is_empty():
+		world["sim_seconds"] = 0
+		world["started_at_unix"] = int(Time.get_unix_time_from_system())
+	if not world.has("delayed_effects"):
+		world["delayed_effects"] = []
+	if not world.has("event_history"):
+		world["event_history"] = []
+	if not world.has("pending_event"):
+		world["pending_event"] = {}
+	for key in ["event_attempt", "event_cooldown", "sim_seconds"]:
+		if not world.has(key):
+			world[key] = 0
+	if meta.is_empty():
+		meta["currency"] = "INR"
+		meta["sound"] = true
+		meta["music"] = true
+		meta["haptics"] = true
+		meta["reduced_motion"] = false
+	if not meta.has("ledger"):
+		meta["ledger"] = []
+	if not meta.has("goals"):
+		meta["goals"] = _new_goals(int(Time.get_unix_time_from_system()))
+	if clock.is_empty():
+		clock["last_tick_unix"] = int(Time.get_unix_time_from_system())
+	for key in ["income_remainder", "last_interest_day", "interest_remainder", "energy_remainder", "anomalies"]:
+		if not clock.has(key):
+			clock[key] = 0
+	if not clock.has("last_tick_unix") or int(clock["last_tick_unix"]) <= 0:
+		clock["last_tick_unix"] = int(Time.get_unix_time_from_system())
+	run["energy_milli"] = clampi(int(run.get("energy_milli", max_energy_milli(state))), 0, max_energy_milli(state))
+
+
+# ---------------------------------------------------------------------------
+# Clock, offline progression, age
+# ---------------------------------------------------------------------------
+
+func max_energy_milli(target: GameState = null) -> int:
+	var s := target if target != null else state
+	var base := int(content.balance.get("energy", {}).get("max_milli", 100000))
+	var health := int(s.run().get("attributes", {}).get("health", 100))
+	return maxi(10000, base * (700 + health * 3) / 1000)
+
+
+func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionary:
+	## Settle all elapsed time mathematically. This function is idempotent for
+	## the same `now_unix`: calling it twice cannot pay the interval twice.
+	if state == null:
+		return {}
+	ensure_defaults(state)
+	_ensure_goal_period(state, now_unix)
+	var clock := state.clock()
+	var world := state.world()
+	var run := state.run()
+	var last_tick := int(clock.get("last_tick_unix", now_unix))
+	var elapsed := now_unix - last_tick
+	var anomaly := false
+	var capped := false
+	var delayed_notes: Array = []
+	var achievements: Array = []
+	var summary := {
+		"elapsed_real_seconds": 0,
+		"elapsed_game_days": 0.0,
+		"capped": false,
+		"clock_anomaly": false,
+		"business_revenue_paise": 0,
+		"business_operating_paise": 0,
+		"wages_paise": 0,
+		"property_rent_paise": 0,
+		"property_maintenance_paise": 0,
+		"savings_interest_paise": 0,
+		"net_pending_paise": 0,
+		"energy_gained_milli": 0,
+		"delayed_notes": [],
+		"achievements": [],
+		"age": age_string(),
+	}
+	if elapsed < 0:
+		anomaly = true
+		elapsed = 0
+		clock["anomalies"] = int(clock.get("anomalies", 0)) + 1
+		clock["last_tick_unix"] = now_unix
+		_feed("Clock moved backwards. No progress was granted for this interval.", "warning")
+		summary["clock_anomaly"] = true
+		summary["age"] = age_string()
+		return summary
+	if elapsed == 0:
+		clock["last_tick_unix"] = now_unix
+		return summary
+
+	var cap_seconds := int(content.balance.get("offline_cap_hours", 24)) * 3600
+	if elapsed > cap_seconds:
+		capped = true
+		elapsed = cap_seconds
+	var seconds_per_day := maxi(1, int(content.balance.get("seconds_per_game_day", 60)))
+	var game_seconds: int = int(elapsed) * DAY_SECONDS / seconds_per_day
+	var old_energy := int(run.get("energy_milli", 0))
+	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + game_seconds
+
+	# Regenerate energy from the same elapsed interval, with a persisted remainder.
+	var health := int(run.get("attributes", {}).get("health", 50))
+	var regen_base := int(content.balance.get("energy", {}).get("regen_base_milli_per_day", 8000))
+	var regen_health := int(content.balance.get("energy", {}).get("regen_per_health_milli", 40))
+	var regen_per_day: int = regen_base + regen_health * health
+	var energy_num: int = regen_per_day * game_seconds + int(clock.get("energy_remainder", 0))
+	var energy_gain: int = energy_num / DAY_SECONDS
+	clock["energy_remainder"] = energy_num % DAY_SECONDS
+	var max_energy := max_energy_milli(state)
+	run["energy_milli"] = mini(max_energy, old_energy + energy_gain)
+	summary["energy_gained_milli"] = int(run["energy_milli"]) - old_energy
+
+	# Business/property net profit and savings interest are the only passive cash.
+	var passive := economy.accrue_passive(state, game_seconds)
+	summary["business_revenue_paise"] = int(passive.get("business_revenue", 0))
+	summary["business_operating_paise"] = int(passive.get("business_operating", 0))
+	summary["wages_paise"] = int(passive.get("wages", 0))
+	summary["property_rent_paise"] = int(passive.get("property_rent", 0))
+	summary["property_maintenance_paise"] = int(passive.get("property_maintenance", 0))
+	summary["savings_interest_paise"] = int(passive.get("savings_interest", 0))
+	summary["net_pending_paise"] = int(passive.get("net", 0))
+
+	delayed_notes = _process_delayed_effects(state)
+	achievements = _evaluate_achievements(state)
+	clock["last_tick_unix"] = now_unix
+	summary["elapsed_real_seconds"] = elapsed
+	summary["elapsed_game_days"] = float(game_seconds) / float(DAY_SECONDS)
+	summary["capped"] = capped
+	summary["clock_anomaly"] = anomaly
+	summary["delayed_notes"] = delayed_notes
+	summary["achievements"] = achievements
+	summary["age"] = age_string()
+	summary["offline_relevant"] = elapsed >= summary_threshold_seconds
+	return summary
+
+
+func life_days() -> int:
+	return int(state.world().get("sim_seconds", 0)) / DAY_SECONDS
+
+
+func age_years() -> int:
+	var start_age := int(content.balance.get("starting_age", 18))
+	return start_age + life_days() / 365
+
+
+func age_string() -> String:
+	var start_age := int(content.balance.get("starting_age", 18))
+	var days := life_days()
+	return "%dy %dm" % [start_age + days / 365, (days % 365) / 30]
+
+
+# ---------------------------------------------------------------------------
+# Player actions
+# ---------------------------------------------------------------------------
+
+func can_perform_action(action_id: String) -> Dictionary:
+	if not state.world().get("pending_event", {}).is_empty():
+		return {"ok": false, "message": "Resolve the current life event first."}
+	var def: Dictionary = content.action_by_id.get(action_id, {})
+	if def.is_empty():
+		return {"ok": false, "message": "Unknown action."}
+	var energy_cost := int(def.get("energy_milli", 0))
+	if int(state.run().get("energy_milli", 0)) < energy_cost:
+		return {"ok": false, "message": "Not enough energy. Let time pass or try again later."}
+	var cash_cost := int(def.get("cost_paise", 0))
+	if cash_cost > 0 and economy.cash(state) < cash_cost:
+		return {"ok": false, "message": "Not enough cash."}
+	return {"ok": true, "message": ""}
+
+
+func perform_action(action_id: String, now_unix: int) -> Dictionary:
+	var check := can_perform_action(action_id)
+	if not check.get("ok", false):
+		return _failure(check.get("message", "Action unavailable."))
+	var def: Dictionary = content.action_by_id[action_id]
+	_ensure_goal_period(state, now_unix)
+	var cost := int(def.get("energy_milli", 0))
+	var cash_cost := int(def.get("cost_paise", 0))
+	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
+	if cash_cost > 0:
+		economy.spend_cash(state, cash_cost, str(def.get("title", action_id)))
+	var earn := int(def.get("earn_paise", 0))
+	if earn > 0:
+		economy.earn_cash(state, earn, str(def.get("title", action_id)))
+	var notes := _apply_effects(state, def.get("effects", {}), str(def.get("title", action_id)))
+	var parts: Array[String] = []
+	if earn > 0:
+		parts.append("Earned " + format_inr(economy.cash(state)) + " total cash")
+	var outcome := _complete_effort(state, now_unix, str(def.get("title", action_id)), {"actions": 1})
+	var result := {
+		"ok": true,
+		"message": _build_action_message(def, earn, cash_cost, notes),
+		"event": outcome.get("event", {}),
+		"achievements": outcome.get("achievements", []),
+		"goals": outcome.get("goals", []),
+	}
+	return result
+
+
+func work_shift(now_unix: int) -> Dictionary:
+	if not state.world().get("pending_event", {}).is_empty():
+		return _failure("Resolve the current life event first.")
+	var job_id := str(state.run().get("career", {}).get("job_id", ""))
+	if job_id.is_empty():
+		return _failure("You do not have a job yet.")
+	var job: Dictionary = content.career_by_id.get(job_id, {})
+	if job.is_empty():
+		return _failure("Your job record is missing. Choose a new role.")
+	var cost := int(job.get("energy_cost_milli", 18000))
+	if int(state.run().get("energy_milli", 0)) < cost:
+		return _failure("Not enough energy for a shift.")
+	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
+	var salary := int(job.get("salary_paise_per_day", 0))
+	economy.earn_cash(state, salary, "Work shift: " + str(job.get("title", "Job")))
+	state.run()["work_shifts"] = int(state.run().get("work_shifts", 0)) + 1
+	var career: Dictionary = state.run()["career"]
+	career["career_xp"] = int(career.get("career_xp", 0)) + int(job.get("xp_gain", 0))
+	career["total_shifts"] = int(career.get("total_shifts", 0)) + 1
+	career["total_earnings_paise"] = int(career.get("total_earnings_paise", 0)) + salary
+	state.run()["career"] = career
+	for skill_id in job.get("skill_gains", {}):
+		_change_skill(state, str(skill_id), int(job["skill_gains"][skill_id]))
+	_change_attribute(state, "reputation", int(content.balance.get("employment", {}).get("work_reputation_gain", 1)))
+	var satisfaction := int(job.get("satisfaction", 50))
+	var workload := int(job.get("workload", 0))
+	var mood_delta := 0
+	if satisfaction >= 70:
+		mood_delta += 1
+	if workload >= 4:
+		mood_delta -= 1
+	if mood_delta != 0:
+		_change_attribute(state, "happiness", mood_delta)
+	_ensure_goal_period(state, now_unix)
+	var outcome := _complete_effort(state, now_unix, "Worked as %s · +%s" % [str(job.get("title", "employee")), format_inr(salary)], {"actions": 1, "work_shifts": 1})
+	return {
+		"ok": true,
+		"message": "Shift complete. +" + format_inr(salary) + " · +" + str(job.get("xp_gain", 0)) + " career XP.",
+		"event": outcome.get("event", {}),
+		"achievements": outcome.get("achievements", []),
+		"goals": outcome.get("goals", []),
+	}
+
+
+func train_skill(skill_id: String, now_unix: int) -> Dictionary:
+	if not state.world().get("pending_event", {}).is_empty():
+		return _failure("Resolve the current life event first.")
+	var def: Dictionary = content.skill_by_id.get(skill_id, {})
+	if def.is_empty():
+		return _failure("Unknown skill.")
+	if int(state.run().get("skills", {}).get(skill_id, 0)) >= 100:
+		return _failure("That skill is already at its maximum.")
+	var cash_cost := int(def.get("course_cost_paise", 0))
+	var energy_cost := int(def.get("course_energy_milli", 0))
+	if economy.cash(state) < cash_cost:
+		return _failure("Not enough cash for the course.")
+	if int(state.run().get("energy_milli", 0)) < energy_cost:
+		return _failure("Not enough energy for the course.")
+	economy.spend_cash(state, cash_cost, "Course: " + str(def.get("name", skill_id)))
+	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - energy_cost
+	var gain := int(def.get("course_gain", 5))
+	var primary := str(def.get("primary_attribute", "intelligence"))
+	if int(state.run().get("attributes", {}).get(primary, 0)) >= 60:
+		gain += 1
+	_change_skill(state, skill_id, gain)
+	_ensure_goal_period(state, now_unix)
+	var outcome := _complete_effort(state, now_unix, "Completed a course in %s · +%d" % [str(def.get("name", skill_id)), gain], {"actions": 1, "courses": 1})
+	return {
+		"ok": true,
+		"message": "%s +%d. New level: %d." % [str(def.get("name", skill_id)), gain, int(state.run()["skills"][skill_id])],
+		"event": outcome.get("event", {}),
+		"achievements": outcome.get("achievements", []),
+		"goals": outcome.get("goals", []),
+	}
+
+
+func take_job(job_id: String) -> Dictionary:
+	if not state.world().get("pending_event", {}).is_empty():
+		return _failure("Resolve the current life event first.")
+	var job: Dictionary = content.career_by_id.get(job_id, {})
+	if job.is_empty():
+		return _failure("Unknown job.")
+	var status := requirements_for_job(job_id)
+	if not status.get("ok", false):
+		return _failure("Not qualified yet: " + ", ".join(status.get("missing", [])))
+	state.run()["career"]["job_id"] = job_id
+	_feed("Hired as %s · %s/day." % [str(job.get("title", job_id)), format_inr(int(job.get("salary_paise_per_day", 0)))], "career")
+	var achievements := _evaluate_achievements(state)
+	return {"ok": true, "message": "You are now a %s." % str(job.get("title", job_id)), "achievements": achievements, "goals": [], "event": {}}
+
+
+func requirements_for_job(job_id: String) -> Dictionary:
+	var job: Dictionary = content.career_by_id.get(job_id, {})
+	if job.is_empty():
+		return {"ok": false, "missing": ["Unknown job"]}
+	var missing: Array[String] = []
+	var req: Dictionary = job.get("requirements", {})
+	for key in req.keys():
+		if key == "skills":
+			for skill_id in req["skills"]:
+				var needed := int(req["skills"][skill_id])
+				var current := int(state.run().get("skills", {}).get(skill_id, 0))
+				if current < needed:
+					var skill_def: Dictionary = content.skill_by_id.get(skill_id, {})
+					missing.append("%s %d/%d" % [str(skill_def.get("name", skill_id)), current, needed])
+		elif key == "min_experience":
+			var xp := int(state.run().get("career", {}).get("career_xp", 0))
+			if xp < int(req[key]):
+				missing.append("Career XP %d/%d" % [xp, int(req[key])])
+		else:
+			var current_attr := int(state.run().get("attributes", {}).get(key, 0))
+			if current_attr < int(req[key]):
+				missing.append("%s %d/%d" % [_pretty_key(key), current_attr, int(req[key])])
+	return {"ok": missing.is_empty(), "missing": missing}
+
+
+# ---------------------------------------------------------------------------
+# Relationships
+# ---------------------------------------------------------------------------
+
+func relationship_action(action_id: String, now_unix: int) -> Dictionary:
+	if not state.world().get("pending_event", {}).is_empty():
+		return _failure("Resolve the current life event first.")
+	var def: Dictionary = content.relationship_actions_by_id.get(action_id, {})
+	if def.is_empty():
+		return _failure("Unknown relationship action.")
+	var rel: Dictionary = state.run().get("relationship", {})
+	var is_meet := action_id == "meet"
+	if not is_meet and not bool(rel.get("active", false)):
+		return _failure("Meet someone first.")
+	if is_meet and bool(rel.get("active", false)):
+		return _failure("You are already building a relationship.")
+	if action_id == "commit":
+		var stage := int(rel.get("stage", 0))
+		if stage >= 3:
+			return _failure("You are already life partners.")
+		var thresholds: Array = content.relationship.get("commit_thresholds", [20, 50, 80])
+		var threshold := int(thresholds[mini(stage, thresholds.size() - 1)])
+		if int(rel.get("affection", 0)) < threshold or int(rel.get("trust", 0)) < threshold:
+			return _failure("Not ready yet. Both Affection and Trust need %d." % threshold)
+	var energy_cost := int(def.get("energy_milli", 0))
+	var cash_cost := int(def.get("cost_paise", 0))
+	if int(state.run().get("energy_milli", 0)) < energy_cost:
+		return _failure("Not enough energy.")
+	if economy.cash(state) < cash_cost:
+		return _failure("Not enough cash.")
+	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - energy_cost
+	if cash_cost > 0:
+		economy.spend_cash(state, cash_cost, str(def.get("title", action_id)))
+	if is_meet:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(state.run().get("seed", 1)) + int(state.run().get("actions_taken", 0)) * 17 + 991
+		var names: Array = content.relationship.get("names", ["Maya"])
+		var compat_range: Array = content.relationship.get("compatibility_range", [35, 90])
+		rel = {
+			"active": true,
+			"name": str(names[rng.randi_range(0, names.size() - 1)]),
+			"affection": 0,
+			"trust": 0,
+			"compatibility": rng.randi_range(int(compat_range[0]), int(compat_range[1])),
+			"stage": 0,
+			"met_sim_second": int(state.world().get("sim_seconds", 0)),
+		}
+	var gain_bonus := 1 + int(rel.get("compatibility", 0)) / 30
+	rel["affection"] = clampi(int(rel.get("affection", 0)) + int(def.get("affection", 0)) + gain_bonus, 0, 100)
+	rel["trust"] = clampi(int(rel.get("trust", 0)) + int(def.get("trust", 0)) + gain_bonus, 0, 100)
+	if int(def.get("happiness", 0)) != 0:
+		_change_attribute(state, "happiness", int(def.get("happiness", 0)))
+	if action_id == "commit":
+		rel["stage"] = int(rel.get("stage", 0)) + 1
+		var stage_names: Array = content.relationship.get("stage_names", ["Acquaintance", "Friend", "Dating", "Partner"])
+		_feed("Relationship milestone: %s." % str(stage_names[mini(int(rel["stage"]), stage_names.size() - 1)]), "relationship")
+	state.run()["relationship"] = rel
+	_ensure_goal_period(state, now_unix)
+	var event_outcome := _complete_effort(state, now_unix, str(def.get("title", action_id)), {"actions": 1})
+	return {
+		"ok": true,
+		"message": "%s · Affection %d · Trust %d" % [str(def.get("title", action_id)), int(rel["affection"]), int(rel["trust"])],
+		"event": event_outcome.get("event", {}),
+		"achievements": event_outcome.get("achievements", []),
+		"goals": event_outcome.get("goals", []),
+	}
+
+
+# ---------------------------------------------------------------------------
+# Businesses, wealth, collection
+# ---------------------------------------------------------------------------
+
+func buy_business(biz_id: String) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var res := economy.buy_business(state, biz_id)
+	if res.get("ok", false):
+		_feed(str(res.get("message", "Business acquired.")), "business")
+		res["achievements"] = _evaluate_achievements(state)
+		res["goals"] = []
+		return res
+	return _failure(str(res.get("message", "Purchase failed.")))
+
+
+func upgrade_business(biz_id: String, now_unix: int) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var res := economy.upgrade_business(state, biz_id)
+	if res.get("ok", false):
+		state.run()["upgrade_count"] = int(state.run().get("upgrade_count", 0)) + 1
+		_feed(str(res.get("message", "Business upgraded.")), "business")
+		_ensure_goal_period(state, now_unix)
+		var goals := _record_goal_metric(state, "upgrades", 1, now_unix)
+		res["goals"] = goals
+		res["achievements"] = _evaluate_achievements(state)
+		return res
+	return _failure(str(res.get("message", "Upgrade failed.")))
+
+
+func hire_employee(biz_id: String, employee_id: String) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var res := economy.hire_employee(state, biz_id, employee_id)
+	if res.get("ok", false):
+		_feed(str(res.get("message", "Employee hired.")), "business")
+		res["achievements"] = _evaluate_achievements(state)
+		res["goals"] = []
+		return res
+	return _failure(str(res.get("message", "Hiring failed.")))
+
+
+func buy_property(prop_id: String) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var res := economy.buy_property(state, prop_id)
+	if res.get("ok", false):
+		_feed(str(res.get("message", "Property acquired.")), "wealth")
+		res["achievements"] = _evaluate_achievements(state)
+		res["goals"] = []
+		return res
+	return _failure(str(res.get("message", "Purchase failed.")))
+
+
+func collect_pending(now_unix: int) -> Dictionary:
+	var before := economy.pending(state)
+	if before <= 0:
+		return _failure("Nothing to collect yet.")
+	var collected := economy.collect_pending(state)
+	if collected > 0:
+		_feed("Collected %s in passive income." % format_inr(collected), "wealth")
+		_ensure_goal_period(state, now_unix)
+		var goals := _record_goal_metric(state, "collections", 1, now_unix)
+		return {
+			"ok": true,
+			"message": "Collected " + format_inr(collected) + ".",
+			"amount_paise": collected,
+			"achievements": _evaluate_achievements(state),
+			"goals": goals,
+			"event": {},
+		}
+	return _failure("Nothing to collect yet.")
+
+
+func deposit_savings(amount_paise: int) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var amount := mini(amount_paise, economy.cash(state))
+	if amount <= 0:
+		return _failure("No cash available to deposit.")
+	if not economy.deposit_savings(state, amount):
+		return _failure("Deposit failed.")
+	_feed("Moved %s to savings." % format_inr(amount), "wealth")
+	return {"ok": true, "message": "Deposited " + format_inr(amount) + ".", "goals": [], "achievements": [], "event": {}}
+
+
+func withdraw_savings(amount_paise: int) -> Dictionary:
+	if not _guard_event():
+		return _failure("Resolve the current life event first.")
+	var amount := mini(amount_paise, economy.savings(state))
+	if amount <= 0:
+		return _failure("No savings available to withdraw.")
+	if not economy.withdraw_savings(state, amount):
+		return _failure("Withdrawal failed.")
+	_feed("Withdrew %s from savings." % format_inr(amount), "wealth")
+	return {"ok": true, "message": "Withdrew " + format_inr(amount) + ".", "goals": [], "achievements": [], "event": {}}
+
+
+# ---------------------------------------------------------------------------
+# Events
+# ---------------------------------------------------------------------------
+
+func pending_event_view() -> Dictionary:
+	var pending: Dictionary = state.world().get("pending_event", {})
+	if pending.is_empty():
+		return {}
+	var event_id := str(pending.get("id", ""))
+	var def: Dictionary = content.event_by_id.get(event_id, {})
+	if def.is_empty():
+		return {}
+	var choices: Array = []
+	var raw_choices: Array = def.get("choices", [])
+	for i in raw_choices.size():
+		var choice: Dictionary = raw_choices[i]
+		var req := _choice_availability(choice)
+		choices.append({
+			"index": i,
+			"text": str(choice.get("text", "Choose")),
+			"description": str(choice.get("description", "")),
+			"available": bool(req.get("ok", false)),
+			"reasons": req.get("reasons", []),
+		})
+	return {"id": event_id, "title": str(def.get("title", "Life Event")), "body": str(def.get("body", "")), "icon": str(def.get("icon", "spark")), "choices": choices}
+
+
+func resolve_event(choice_index: int, now_unix: int) -> Dictionary:
+	var view := pending_event_view()
+	if view.is_empty():
+		return _failure("No event is waiting.")
+	var event_id := str(view.get("id", ""))
+	var def: Dictionary = content.event_by_id[event_id]
+	var raw_choices: Array = def.get("choices", [])
+	if choice_index < 0 or choice_index >= raw_choices.size():
+		return _failure("Invalid choice.")
+	var choice: Dictionary = raw_choices[choice_index]
+	var availability := _choice_availability(choice)
+	if not availability.get("ok", false):
+		return _failure("Cannot choose that: " + ", ".join(availability.get("reasons", [])))
+	var notes := _apply_effects(state, choice.get("effects", {}), str(def.get("title", "Life event")))
+	state.world()["pending_event"] = {}
+	state.world()["event_cooldown"] = int(content.balance.get("events", {}).get("cooldown_actions", 2))
+	var history: Array = state.world().get("event_history", [])
+	history.append(event_id)
+	while history.size() > MAX_EVENT_HISTORY:
+		history.pop_front()
+	state.world()["event_history"] = history
+	state.run()["event_count"] = int(state.run().get("event_count", 0)) + 1
+	_feed("Event resolved: %s" % str(def.get("title", event_id)), "event")
+	_ensure_goal_period(state, now_unix)
+	var goals := _record_goal_metric(state, "events", 1, now_unix)
+	var achievements := _evaluate_achievements(state)
+	var message := "Choice made."
+	if not notes.is_empty():
+		message = str(notes[0])
+	return {"ok": true, "message": message, "notes": notes, "achievements": achievements, "goals": goals, "event": {}}
+
+
+func _choice_availability(choice: Dictionary) -> Dictionary:
+	var reasons: Array[String] = []
+	var req: Dictionary = choice.get("requirements", {})
+	if req.has("cash_paise") and economy.cash(state) < int(req["cash_paise"]):
+		reasons.append("Need " + format_inr(int(req["cash_paise"])))
+	if req.has("min_energy_milli") and int(state.run().get("energy_milli", 0)) < int(req["min_energy_milli"]):
+		reasons.append("Need more energy")
+	if req.has("min_attributes"):
+		for attr in req["min_attributes"]:
+			if int(state.run().get("attributes", {}).get(attr, 0)) < int(req["min_attributes"][attr]):
+				reasons.append("%s too low" % _pretty_key(attr))
+	return {"ok": reasons.is_empty(), "reasons": reasons}
+
+
+func _roll_event() -> Dictionary:
+	var world := state.world()
+	if not world.get("pending_event", {}).is_empty():
+		return {}
+	if int(world.get("event_cooldown", 0)) > 0:
+		return {}
+	var eligible: Array = []
+	for event in content.events:
+		if world.get("event_history", []).has(str(event.get("id", ""))):
+			continue
+		if _event_trigger_matches(event.get("trigger", {})):
+			eligible.append(event)
+	if eligible.is_empty():
+		return {}
+	var attempt := int(world.get("event_attempt", 0)) + 1
+	world["event_attempt"] = attempt
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(state.run().get("seed", 1)) + attempt * 7919 + int(state.run().get("actions_taken", 0)) * 104729
+	var chance := int(content.balance.get("events", {}).get("chance_bps", 3000))
+	if rng.randi_range(0, 9999) >= chance:
+		return {}
+	var total_weight := 0
+	for event in eligible:
+		total_weight += maxi(1, int(event.get("weight", 10)))
+	var roll := rng.randi_range(1, total_weight)
+	var chosen: Dictionary = eligible[0]
+	for event in eligible:
+		roll -= maxi(1, int(event.get("weight", 10)))
+		if roll <= 0:
+			chosen = event
+			break
+	world["pending_event"] = {"id": str(chosen.get("id", "")), "triggered_sim_second": int(world.get("sim_seconds", 0))}
+	return chosen
+
+
+func _event_trigger_matches(trigger: Dictionary) -> bool:
+	if trigger.is_empty():
+		return true
+	var run := state.run()
+	var world := state.world()
+	if trigger.has("min_age_days") and life_days() < int(trigger["min_age_days"]):
+		return false
+	if trigger.has("max_age_days") and life_days() > int(trigger["max_age_days"]):
+		return false
+	if trigger.has("min_cash_paise") and economy.cash(state) < int(trigger["min_cash_paise"]):
+		return false
+	if trigger.has("max_cash_paise") and economy.cash(state) > int(trigger["max_cash_paise"]):
+		return false
+	if trigger.has("min_actions") and int(run.get("actions_taken", 0)) < int(trigger["min_actions"]):
+		return false
+	if trigger.has("has_job") and bool(trigger["has_job"]) != not str(run.get("career", {}).get("job_id", "")).is_empty():
+		return false
+	if trigger.has("has_business") and bool(trigger["has_business"]) != (economy.owned_business_count(state) > 0):
+		return false
+	if trigger.has("employee_count_min") and economy.employee_count(state) < int(trigger["employee_count_min"]):
+		return false
+	if trigger.has("property_count_min") and economy.property_count(state) < int(trigger["property_count_min"]):
+		return false
+	if trigger.has("reputation_min") and int(run.get("attributes", {}).get("reputation", 0)) < int(trigger["reputation_min"]):
+		return false
+	if trigger.has("health_max") and int(run.get("attributes", {}).get("health", 100)) > int(trigger["health_max"]):
+		return false
+	if trigger.has("happiness_max") and int(run.get("attributes", {}).get("happiness", 100)) > int(trigger["happiness_max"]):
+		return false
+	if trigger.has("relationship_active") and bool(trigger["relationship_active"]) != bool(run.get("relationship", {}).get("active", false)):
+		return false
+	if trigger.has("relationship_stage_min") and int(run.get("relationship", {}).get("stage", 0)) < int(trigger["relationship_stage_min"]):
+		return false
+	if trigger.has("min_career_xp") and int(run.get("career", {}).get("career_xp", 0)) < int(trigger["min_career_xp"]):
+		return false
+	if trigger.has("skill_min"):
+		for skill_id in trigger["skill_min"]:
+			if int(run.get("skills", {}).get(skill_id, 0)) < int(trigger["skill_min"][skill_id]):
+				return false
+	return true
+
+
+func _process_delayed_effects(target: GameState) -> Array:
+	var world := target.world()
+	var pending: Array = world.get("delayed_effects", [])
+	if pending.is_empty():
+		return []
+	var now_sim := int(world.get("sim_seconds", 0))
+	var keep: Array = []
+	var notes: Array = []
+	for item in pending:
+		if int(item.get("due_sim_second", 0)) > now_sim:
+			keep.append(item)
+			continue
+		var note := str(item.get("text", "A delayed consequence arrives."))
+		_apply_effects(target, item.get("effects", {}), note)
+		_feed(note, "event")
+		notes.append(note)
+	world["delayed_effects"] = keep
+	return notes
+
+
+func _apply_effects(target: GameState, effects: Dictionary, source: String) -> Array:
+	var notes: Array[String] = []
+	if effects.is_empty():
+		return notes
+	if effects.has("cash_paise"):
+		var amount := int(effects["cash_paise"])
+		if amount > 0:
+			economy.earn_cash(target, amount, source)
+			notes.append("+" + format_inr(amount))
+		elif amount < 0:
+			if not economy.spend_cash(target, -amount, source):
+				notes.append("Could not cover " + format_inr(-amount))
+	if effects.has("energy_milli"):
+		var delta := int(effects["energy_milli"])
+		target.run()["energy_milli"] = clampi(int(target.run().get("energy_milli", 0)) + delta, 0, max_energy_milli(target))
+	if effects.has("career_xp"):
+		target.run()["career"]["career_xp"] = maxi(0, int(target.run().get("career", {}).get("career_xp", 0)) + int(effects["career_xp"]))
+	if effects.has("affection"):
+		var rel: Dictionary = target.run().get("relationship", {})
+		if bool(rel.get("active", false)):
+			rel["affection"] = clampi(int(rel.get("affection", 0)) + int(effects["affection"]), 0, 100)
+			target.run()["relationship"] = rel
+	if effects.has("trust"):
+		var rel2: Dictionary = target.run().get("relationship", {})
+		if bool(rel2.get("active", false)):
+			rel2["trust"] = clampi(int(rel2.get("trust", 0)) + int(effects["trust"]), 0, 100)
+			target.run()["relationship"] = rel2
+	if effects.has("business_reputation"):
+		var delta_rep := int(effects["business_reputation"])
+		for biz_id in target.run().get("businesses", {}):
+			var biz_state: Dictionary = target.run()["businesses"][biz_id]
+			if bool(biz_state.get("owned", false)):
+				biz_state["reputation"] = clampi(int(biz_state.get("reputation", 0)) + delta_rep, 0, 100)
+				target.run()["businesses"][biz_id] = biz_state
+	var attr_effects: Dictionary = {}
+	if effects.get("attributes") is Dictionary:
+		for key in effects["attributes"]:
+			attr_effects[str(key)] = int(effects["attributes"][key])
+	for attr in ContentDB.REQUIRED_ATTRIBUTES:
+		if effects.has(attr):
+			attr_effects[attr] = int(attr_effects.get(attr, 0)) + int(effects[attr])
+	for attr in attr_effects:
+		_change_attribute(target, attr, int(attr_effects[attr]))
+	if effects.get("skills") is Dictionary:
+		for skill_id in effects["skills"]:
+			_change_skill(target, str(skill_id), int(effects["skills"][skill_id]))
+	if effects.get("schedule") is Array:
+		for scheduled in effects["schedule"]:
+			var due_days := int(scheduled.get("days", 0))
+			var effect_id := "delayed_%d_%d_%s" % [int(target.world().get("sim_seconds", 0)), due_days, source.sha256_text().substr(0, 6)]
+			var delayed: Array = target.world().get("delayed_effects", [])
+			delayed.append({
+				"id": effect_id,
+				"due_sim_second": int(target.world().get("sim_seconds", 0)) + due_days * DAY_SECONDS,
+				"text": str(scheduled.get("text", "A delayed consequence arrives.")),
+				"effects": scheduled.get("effects", {}),
+			})
+			target.world()["delayed_effects"] = delayed
+	return notes
+
+
+# ---------------------------------------------------------------------------
+# Goals, achievements, feed, settings
+# ---------------------------------------------------------------------------
+
+func _new_goals(now_unix: int) -> Dictionary:
+	return {
+		"day_key": _day_key(now_unix),
+		"week_key": _week_key(now_unix),
+		"daily_counters": {},
+		"weekly_counters": {},
+		"daily_claimed": [],
+		"weekly_claimed": [],
+	}
+
+
+func _day_key(now_unix: int) -> int:
+	return floori(float(now_unix) / 86400.0)
+
+
+func _week_key(now_unix: int) -> int:
+	return floori((float(now_unix) + 345600.0) / 604800.0)
+
+
+func _ensure_goal_period(target: GameState, now_unix: int) -> void:
+	var meta := target.meta()
+	if not meta.has("goals") or not (meta["goals"] is Dictionary):
+		meta["goals"] = _new_goals(now_unix)
+		return
+	var goals: Dictionary = meta["goals"]
+	var day := _day_key(now_unix)
+	var week := _week_key(now_unix)
+	if int(goals.get("day_key", -1)) != day:
+		goals["day_key"] = day
+		goals["daily_counters"] = {}
+		goals["daily_claimed"] = []
+	if int(goals.get("week_key", -1)) != week:
+		goals["week_key"] = week
+		goals["weekly_counters"] = {}
+		goals["weekly_claimed"] = []
+	meta["goals"] = goals
+
+
+func _record_goal_metric(target: GameState, metric: String, amount: int, now_unix: int) -> Array:
+	_ensure_goal_period(target, now_unix)
+	var goals: Dictionary = target.meta()["goals"]
+	var completed: Array = []
+	var daily: Array = content.goals.get("daily", [])
+	var weekly: Array = content.goals.get("weekly", [])
+	var daily_counter: Dictionary = goals.get("daily_counters", {})
+	var weekly_counter: Dictionary = goals.get("weekly_counters", {})
+	daily_counter[metric] = int(daily_counter.get(metric, 0)) + amount
+	weekly_counter[metric] = int(weekly_counter.get(metric, 0)) + amount
+	goals["daily_counters"] = daily_counter
+	goals["weekly_counters"] = weekly_counter
+	var daily_claimed: Array = goals.get("daily_claimed", [])
+	for goal in daily:
+		if str(goal.get("metric", "")) != metric or daily_claimed.has(str(goal.get("id", ""))):
+			continue
+		if int(daily_counter[metric]) >= int(goal.get("target", 1)):
+			daily_claimed.append(str(goal.get("id", "")))
+			_grant_goal(goal, "Daily", completed)
+	var weekly_claimed: Array = goals.get("weekly_claimed", [])
+	for goal in weekly:
+		if str(goal.get("metric", "")) != metric or weekly_claimed.has(str(goal.get("id", ""))):
+			continue
+		if int(weekly_counter[metric]) >= int(goal.get("target", 1)):
+			weekly_claimed.append(str(goal.get("id", "")))
+			_grant_goal(goal, "Weekly", completed)
+	goals["daily_claimed"] = daily_claimed
+	goals["weekly_claimed"] = weekly_claimed
+	target.meta()["goals"] = goals
+	return completed
+
+
+func _grant_goal(goal: Dictionary, period_label: String, completed: Array) -> void:
+	var reward := int(goal.get("reward_paise", 0))
+	if reward > 0:
+		economy.earn_cash(state, reward, "%s goal: %s" % [period_label, str(goal.get("title", "Goal"))])
+	_feed("%s goal complete: %s (+%s)" % [period_label, str(goal.get("title", "Goal")), format_inr(reward)], "goal")
+	completed.append({"id": str(goal.get("id", "")), "title": str(goal.get("title", "Goal")), "period": period_label, "reward_paise": reward})
+
+
+func goal_views(now_unix: int) -> Dictionary:
+	_ensure_goal_period(state, now_unix)
+	var goals: Dictionary = state.meta()["goals"]
+	var daily: Array = []
+	for goal in content.goals.get("daily", []):
+		daily.append(_goal_view(goal, goals.get("daily_counters", {}), goals.get("daily_claimed", [])))
+	var weekly: Array = []
+	for goal in content.goals.get("weekly", []):
+		weekly.append(_goal_view(goal, goals.get("weekly_counters", {}), goals.get("weekly_claimed", [])))
+	return {"daily": daily, "weekly": weekly}
+
+
+func _goal_view(goal: Dictionary, counters: Dictionary, claimed: Array) -> Dictionary:
+	var metric := str(goal.get("metric", ""))
+	return {
+		"id": str(goal.get("id", "")),
+		"title": str(goal.get("title", "Goal")),
+		"description": str(goal.get("description", "")),
+		"progress": mini(int(goal.get("target", 1)), int(counters.get(metric, 0))),
+		"target": int(goal.get("target", 1)),
+		"claimed": claimed.has(str(goal.get("id", ""))),
+		"reward_paise": int(goal.get("reward_paise", 0)),
+	}
+
+
+func _evaluate_achievements(target: GameState) -> Array:
+	var unlocked: Array = []
+	var changed := true
+	var guard := 0
+	while changed and guard < 12:
+		changed = false
+		guard += 1
+		for def in content.achievements:
+			var id := str(def.get("id", ""))
+			if target.run().get("achievements", []).has(id):
+				continue
+			if not _achievement_condition_met(def.get("condition", {})):
+				continue
+			target.run()["achievements"].append(id)
+			var reward := int(def.get("reward_paise", 0))
+			if reward > 0:
+				economy.earn_cash(target, reward, "Achievement: " + str(def.get("title", id)))
+			_feed("Achievement unlocked: %s%s" % [str(def.get("title", id)), (" · +" + format_inr(reward)) if reward > 0 else ""], "achievement")
+			unlocked.append(def)
+			changed = true
+	return unlocked
+
+
+func _achievement_condition_met(cond: Dictionary) -> bool:
+	var type := str(cond.get("type", ""))
+	var value := int(cond.get("value", 0))
+	match type:
+		"has_job":
+			return not str(state.run().get("career", {}).get("job_id", "")).is_empty()
+		"any_skill_min":
+			for skill_id in state.run().get("skills", {}):
+				if int(state.run()["skills"][skill_id]) >= value:
+					return true
+			return false
+		"liquid_min":
+			return economy.liquid(state) >= value
+		"business_count_min":
+			return economy.owned_business_count(state) >= value
+		"employee_count_min":
+			return economy.employee_count(state) >= value
+		"passive_min":
+			return economy.passive_per_day(state) >= value
+		"property_count_min":
+			return economy.property_count(state) >= value
+		"relationship_stage_min":
+			return int(state.run().get("relationship", {}).get("stage", 0)) >= value
+		"net_worth_min":
+			return economy.net_worth(state) >= value
+		"work_shifts_min":
+			return int(state.run().get("work_shifts", 0)) >= value
+		"upgrade_count_min":
+			return int(state.run().get("upgrade_count", 0)) >= value
+		"event_count_min":
+			return int(state.run().get("event_count", 0)) >= value
+	return false
+
+
+func set_setting(key: String, value: Variant) -> bool:
+	var meta := state.meta()
+	match key:
+		"currency":
+			if not ["INR", "USD", "EUR"].has(str(value)):
+				return false
+			meta["currency"] = str(value)
+		"sound", "music", "haptics", "reduced_motion":
+			meta[key] = bool(value)
+		_:
+			return false
+	state.meta() = meta
+	return true
+
+
+func mark_tutorial_seen() -> void:
+	state.world()["tutorial_seen"] = true
+
+
+func current_job() -> Dictionary:
+	var job_id := str(state.run().get("career", {}).get("job_id", ""))
+	return content.career_by_id.get(job_id, {})
+
+
+func format_inr(paise: int) -> String:
+	## Compact display only; the authoritative amount is always integer paise.
+	return "$" if false else _format_rupees(paise)
+
+
+func _format_rupees(paise: int) -> String:
+	var sign := "-" if paise < 0 else ""
+	var rupees := absi(paise) / 100
+	var frac := absi(paise) % 100
+	if rupees >= 10000000:
+		var crore := float(rupees) / 10000000.0
+		return "%s₹%.2fCr" % [sign, crore]
+	if rupees >= 100000:
+		var lakh := float(rupees) / 100000.0
+		return "%s₹%.2fL" % [sign, lakh]
+	if rupees >= 1000:
+		return "%s₹%s" % [sign, _group_indian(rupees)]
+	return "%s₹%d.%02d" % [sign, rupees, frac]
+
+
+func _group_indian(value: int) -> String:
+	var digits := str(value)
+	if digits.length() <= 3:
+		return digits
+	var last3 := digits.substr(digits.length() - 3)
+	var rest := digits.substr(0, digits.length() - 3)
+	var parts: Array[String] = []
+	while rest.length() > 2:
+		parts.push_front(rest.substr(rest.length() - 2))
+		rest = rest.substr(0, rest.length() - 2)
+	if not rest.is_empty():
+		parts.push_front(rest)
+	parts.append(last3)
+	return ",".join(parts)
+
+
+func _complete_effort(target: GameState, now_unix: int, feed_text: String, metrics: Dictionary) -> Dictionary:
+	target.run()["actions_taken"] = int(target.run().get("actions_taken", 0)) + 1
+	target.world()["event_cooldown"] = maxi(0, int(target.world().get("event_cooldown", 0)) - 1)
+	_feed(feed_text, "action")
+	_ensure_goal_period(target, now_unix)
+	var goals: Array = []
+	for metric in metrics:
+		goals.append_array(_record_goal_metric(target, str(metric), int(metrics[metric]), now_unix))
+	var achievements := _evaluate_achievements(target)
+	var event_def := _roll_event()
+	return {"goals": goals, "achievements": achievements, "event": event_def}
+
+
+func _feed(text: String, kind: String) -> void:
+	var feed: Array = state.run().get("feed", [])
+	feed.append({"text": text, "kind": kind, "sim_day": life_days()})
+	while feed.size() > MAX_FEED:
+		feed.pop_front()
+	state.run()["feed"] = feed
+
+
+func _change_attribute(target: GameState, attr: String, delta: int) -> void:
+	if not ContentDB.REQUIRED_ATTRIBUTES.has(attr):
+		return
+	var attrs: Dictionary = target.run().get("attributes", {})
+	attrs[attr] = clampi(int(attrs.get(attr, 50)) + delta, 0, 100)
+	target.run()["attributes"] = attrs
+	target.run()["energy_milli"] = mini(int(target.run().get("energy_milli", 0)), max_energy_milli(target))
+
+
+func _change_skill(target: GameState, skill_id: String, delta: int) -> void:
+	var skills: Dictionary = target.run().get("skills", {})
+	if not skills.has(skill_id):
+		return
+	skills[skill_id] = clampi(int(skills[skill_id]) + delta, 0, 100)
+	target.run()["skills"] = skills
+
+
+func _build_action_message(def: Dictionary, earn: int, cash_cost: int, _notes: Array) -> String:
+	var parts: Array[String] = [str(def.get("title", "Done"))]
+	if earn > 0:
+		parts.append("+" + format_inr(earn))
+	if cash_cost > 0:
+		parts.append("-" + format_inr(cash_cost))
+	return " · ".join(parts)
+
+
+func _pretty_key(key: String) -> String:
+	var words := key.replace("_", " ").split(" ")
+	var out: Array[String] = []
+	for word in words:
+		if word.is_empty():
+			continue
+		out.append(word.substr(0, 1).to_upper() + word.substr(1))
+	return " ".join(out)
+
+
+func _guard_event() -> bool:
+	return state.world().get("pending_event", {}).is_empty()
+
+
+func _failure(message: String) -> Dictionary:
+	return {"ok": false, "message": message, "event": {}, "achievements": [], "goals": []}
