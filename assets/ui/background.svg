@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <title>LIFE.EXE screen background</title>
+  <desc>Original subtle portrait background: deep navy vertical gradient with a faint dot grid and a soft lime/cyan halo.</desc>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1226"/>
+      <stop offset="0.6" stop-color="#070c1a"/>
+      <stop offset="1" stop-color="#04070f"/>
+    </linearGradient>
+    <radialGradient id="h1" cx="0.28" cy="0.12" r="0.55">
+      <stop offset="0" stop-color="#46d39a" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#46d39a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h2" cx="0.82" cy="0.72" r="0.6">
+      <stop offset="0" stop-color="#4f7cff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#4f7cff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.6" fill="#8fb4ff" fill-opacity="0.10"/>
+    </pattern>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#sky)"/>
+  <rect width="1080" height="1920" fill="url(#dots)"/>
+  <rect width="1080" height="1920" fill="url(#h1)"/>
+  <rect width="1080" height="1920" fill="url(#h2)"/>
+</svg>

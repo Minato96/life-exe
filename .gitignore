@@ -12,3 +12,4 @@ export_presets.local.cfg
 *.keystore
 
 android/
+*.translation

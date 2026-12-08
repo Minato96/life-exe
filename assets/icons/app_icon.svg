@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>LIFE.EXE app icon</title>
+  <desc>Dark navy rounded square containing an original terminal prompt glyph (greater-than, underscore, cursor) with a soft lime glow.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111a33"/>
+      <stop offset="0.55" stop-color="#0b1124"/>
+      <stop offset="1" stop-color="#060a15"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.5" cy="0.46" r="0.58">
+      <stop offset="0" stop-color="#9dff5e" stop-opacity="0.16"/>
+      <stop offset="0.55" stop-color="#46d39a" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#46d39a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a2647" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#0c1428" stop-opacity="0.98"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d9ffb0"/>
+      <stop offset="0.5" stop-color="#9dff5e"/>
+      <stop offset="1" stop-color="#55f2c8"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#7aa2ff" stroke-opacity="0.06" stroke-width="2"/>
+    </pattern>
+    <clipPath id="round">
+      <rect x="32" y="32" width="960" height="960" rx="216" ry="216"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#round)">
+    <rect x="32" y="32" width="960" height="960" fill="url(#bg)"/>
+    <rect x="32" y="32" width="960" height="960" fill="url(#grid)"/>
+    <rect x="32" y="32" width="960" height="960" fill="url(#halo)"/>
+
+    <!-- terminal window -->
+    <rect x="196" y="246" width="632" height="532" rx="46" fill="url(#win)"
+          stroke="#2c3f6d" stroke-width="6"/>
+    <rect x="196" y="246" width="632" height="92" rx="46" fill="#0f1930"/>
+    <rect x="196" y="300" width="632" height="38" fill="#0f1930"/>
+    <path d="M196 338h632" stroke="#24355c" stroke-width="4"/>
+    <circle cx="262" cy="292" r="13" fill="#ff6b6b" fill-opacity="0.9"/>
+    <circle cx="308" cy="292" r="13" fill="#ffd166" fill-opacity="0.9"/>
+    <circle cx="354" cy="292" r="13" fill="#9dff5e" fill-opacity="0.9"/>
+
+    <!-- prompt: chevron + cursor block, the "life spark" -->
+    <g transform="translate(408 438)">
+      <g filter="url(#glow)" fill="none" stroke="url(#spark)" stroke-width="58"
+         stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 0 108 96 0 192"/>
+        <path d="M152 196h158"/>
+        <rect x="214" y="-28" width="66" height="150" rx="22"
+              fill="url(#spark)" stroke="none"/>
+      </g>
+    </g>
+
+    <!-- tiny life spark above the cursor -->
+    <path d="M756 372l15 35 35 15-35 15-15 35-15-35-35-15 35-15z" fill="#eaffd6" fill-opacity="0.7"/>
+    <circle cx="808" cy="470" r="7" fill="#67e8f9" fill-opacity="0.8"/>
+  </g>
+
+  <!-- inner hairline to seat the icon on dark launchers -->
+  <rect x="34" y="34" width="956" height="956" rx="214" fill="none"
+        stroke="#ffffff" stroke-opacity="0.10" stroke-width="4"/>
+</svg>
