@@ -1,0 +1,25 @@
+LIFE.EXE is a single-player life simulation and idle empire game built for portrait Android play.
+
+Start at eighteen with almost nothing. Choose the circumstances you were born into, then make the rest count. Build a career across six paths, develop real skills, start businesses, hire a team, buy property and let your empire keep working while you are away.
+
+LIFE, NOT A SPREADSHEET
+• Four starting origins, each with its own illustrated home and starting trade-offs
+• Seven attributes, eight skills and 18 career roles across technology, business, finance, creative, service and entrepreneurship
+• 20 authored life events with choices, consequences and delayed outcomes
+• A simplified relationship arc with affection, trust, compatibility and three milestones
+• Daily and weekly directives, 14 achievements and a permanent local record of your life
+
+AN EMPIRE THAT KEEPS MOVING
+• Own a Freelance Agency, Retail Store or Software Startup
+• Each business has illustrated growth tiers, five upgrades, reputation and up to three employees
+• Real revenue, operating costs and wages, settled in integer paise
+• Passive net profit accrues while you are away — capped at 24 hours and never paid twice
+• Savings, five property tiers and a transparent money trail
+
+DESIGNED FOR OFFLINE
+• No account, no ads, no purchases, no analytics and no internet required
+• Versioned local saves with automatic backups and corruption recovery
+• Deterministic, seeded simulation — the same choices produce the same life
+• Portrait-first, one-handed mobile interface with reduced-motion and sound/haptics controls
+
+Your life. Your empire. Your legacy. Build one worth returning to.

@@ -1,113 +1,101 @@
 # LIFE.EXE — MVP Game Design
 
 ## Vision
-A portrait, offline-capable life and economic simulation. The player starts at 18,
-builds a career, develops skills, starts businesses, invests in property, builds
-relationships, and grows net worth. The tone is a dry, optimistic near-future
-"life operating system".
+LIFE.EXE is a portrait, offline-capable life and economic simulation. The player
+starts at 18, builds a career, develops real skills, starts businesses, hires a
+team, invests in property, builds a relationship, and grows net worth. The visual
+language is a warm, cinematic life-OS: editorial serif headlines, gold money,
+illustrated origins and isometric business dioramas. Gameplay is information-led
+only when the player asks for detail; the main screens are asset-led.
 
-## Time model (configurable, spec default)
+## Time model
 - 1 real minute = 1 simulated day (`seconds_per_game_day = 60`).
 - 1 real hour = 60 simulated days.
 - Offline settlement is capped at 24 real hours (1440 simulated days).
-- Time is mathematical, not per-frame. Missed intervals are settled in one
-  integer calculation, including both active and offline gaps.
-- The simulation clock starts at age 18. Age advances with simulated days.
-- Life actions are instant decisions gated by Energy; they do not manually
-  advance the clock. Passive systems and aging continue in real time.
+- The simulation is mathematical and event-driven, not frame-based.
+- The character starts at 18. Actions spend energy; passive systems and aging
+  keep moving in real time.
+- Actions are instant decisions. They do not manually add days; time is owned by
+  the simulation clock.
 
 ## Character creation
-The player picks a name and one of four backgrounds (the spec requires three):
-- Ordinary Family — ₹5,000; balanced random attributes.
-- Financially Struggling — ₹1,000; higher Discipline/Resilience.
-- Middle-Class — ₹25,000; stronger education baseline.
-- Wealthy Family — ₹1,00,000; higher starting cash and Reputation.
-
-Attributes are seeded and randomized from the background, then clamped 0–100.
-Every new character stores a random seed for reproducible simulation.
+- A name and four origins: Ordinary Family, Financially Struggling, Middle-Class,
+  Wealthy Family. Each has an original illustrated scene and different starting
+  cash, attributes and skills. Origins are a narrative choice first.
+- The creation flow is a full-screen, scrollable protocol with a hero, name field
+  and four large origin cards. It is not a settings dialog.
 
 ## Attributes (0–100)
 Intelligence, Charisma, Discipline, Creativity, Health, Happiness, Reputation.
-They gate careers, affect outcomes, and influence passive modifiers. High
-Intelligence does not substitute for Programming skill, and Charisma does not
-substitute for Negotiation skill.
+They gate careers, shape outcomes and set energy capacity/regen. Skills remain
+separate; high Intelligence alone will not grant a senior role.
 
-## Skills (0–100)
+## Skills
 Programming, Communication, Management, Marketing, Finance, Negotiation,
-Creativity, Operations. Skills improve through courses, work, practice, and
-events. Courses cost cash and Energy and have a cooldown-free immediate result.
+Creativity, Leadership. Courses cost cash and energy; work and events also grow
+skills. Skills + career XP + attributes are the career requirements.
 
 ## Careers
-Six paths, each with three roles (18 roles total):
-Technology, Business, Finance, Creative, Service, Entrepreneurship.
-Roles define salary per workday, Energy cost, skill/attribute/experience
-requirements, satisfaction, and workload. The player starts unemployed, takes a
-job they qualify for, and works shifts for salary, career XP, and relevant skill.
-Switching jobs is allowed; the current role is persisted.
+Six paths and 18 roles: Technology, Business, Finance, Creative, Service,
+Entrepreneurship. Each role has salary/day, energy cost, workload, satisfaction,
+career-XP and skill requirements, and skill gains. Job switching is allowed.
+The Career screen is a professional journey: current role, workplace art, clock-in,
+XP/shift/energy chips, next-step requirements, skills and 18 available roles.
 
 ## Businesses
-Three types (spec MVP): Freelance Agency, Retail Store, Software Startup.
-Each has:
-- acquisition cost, daily revenue, daily operating costs, reputation;
-- 5 upgrade levels per business (15 upgrades total) with escalating cost and
-  improved net daily profit;
-- up to 3 employees from 10 employee roles, each adding revenue, wages, and
-  workload; hiring is basic and data-driven.
-- passive net profit accrued mathematically in integer paise.
-Businesses are permanent assets that contribute to net worth.
+Three types: Freelance Agency, Retail Store, Software Startup.
+- Each has acquisition cost, daily revenue, operating costs, reputation and 5 upgrades.
+- Up to 3 employees per business; wages are real daily costs.
+- Reputation scales demand (revenue), not costs.
+- Passive net profit accrues in a pending vault; collecting is explicit.
+- Each business is represented by a full-bleed isometric diorama with visual
+  tiers at L1/L3/L5. The Empire screen is asset-first: a business is an object
+  you own, not a row of numbers. Detailed P&L and staffing live in a Business HQ
+  sheet with employee portraits and next-evolution previews.
 
 ## Wealth
-- Savings account: deposit/withdraw; interest accrues daily at a configured
-  annual rate. No arbitrary money creation.
-- Five property tiers: Studio, City Apartment, Family House, Garden Duplex,
-  Country Estate. Each is a one-off asset with purchase price, daily rent,
-  maintenance, and appreciation value. Owned property contributes to net worth.
-- Net worth = cash + savings + business equity + property value − liabilities.
-  MVP has no borrowing; liabilities are represented but remain zero.
+- Savings with an 8% annual rate, credited on simulated-day boundaries.
+- Five property tiers with rent and maintenance, each with original illustration.
+- Net worth = cash + savings + pending + business book value + property − liabilities.
+- The money trail is an optional audit modal, not the main screen.
 
-## Relationships (simplified)
-One relationship arc with a procedurally named partner:
-- stages: Stranger → Friend → Dating → Partner.
-- Affection and Trust are 0–100.
-- Actions: Meet, Spend Time, Heart-to-Heart, Commit.
-- Milestones: First Friend, Romance, Life Partner (3 milestones/achievements).
-- Relationship events can affect Affection and Trust.
+## Relationships
+One relationship arc with a procedurally named partner: Affection, Trust,
+Compatibility, and three milestones (Friend, Dating, Partner). Actions spend
+energy/cash; events can move the relationship. The relationship screen uses an
+editorial portrait on an atmospheric scene.
 
-## Random life events
-20 data-driven events with trigger conditions and two or three choices. Choices
-have immediate effects and optionally scheduled delayed effects. Events only fire
-when the app is active (after an action), never silently on offline return.
-Offline-eligible events are queued as a "return briefing"; the player chooses.
-Effects pass through the economy service for every money mutation.
+## Events, goals, achievements
+- 20 authored events with trigger conditions, choices, immediate effects, optional
+  delayed effects and duplicate prevention.
+- Daily (UTC) and weekly (Monday UTC) directives with exactly-once cash rewards.
+- 14 achievements with exactly-once rewards.
+- Life events are illustrated decision sheets; details are readable and consequential.
+- Event rolls are seeded/deterministic. Offline returns can queue one eligible
+  event for the player to resolve.
 
-## Achievements
-10 data-driven achievements (first job, first skill, ₹10,000 cash, first
-business, first employee, positive passive cash flow, first property, Romance,
-Life Partner, net worth milestone). In-game toasts only; no external notifications.
+## Offline progression
+- Business/property net profit and savings interest accrue mathematically.
+- Energy regenerates to cap.
+- Offline income is capped at 24h, settled once, persisted immediately, and shown
+  in a Welcome Back summary with revenue, operating costs, wages, property,
+  interest, energy, and pending cash.
+- Pending cash requires an explicit Collect action.
 
 ## Currency
-- All state uses INR minor units (`paise`, integer). ₹1 = 100 paise.
-- Default display is INR with Indian grouping and compact L/Cr notation.
-- The settings screen supports INR, USD, and EUR display only. Conversion uses
-  fixed, documented rates and never changes the underlying economy.
-- No floating-point values are used for money or financial calculations.
+- All financial state is integer paise (₹1 = 100 paise).
+- Default display INR with Indian grouping and L/Cr compact notation.
+- USD/EUR are display-only conversions at fixed documented rates; the underlying
+  economy never changes.
+- No floating-point currency.
 
-## UX
-- Portrait 720x1280 reference viewport, safe-area aware.
-- Bottom navigation: Life, Career, Empire, Wealth, Profile.
-- Main dashboard: age/date, cash, net worth, energy, passive/day, current job,
-  actions, relationship, life feed.
-- All actions are touch targets ≥ 48dp. No hover-only controls.
-- Modals: character creation, offline summary, event choice, confirmation,
-  achievement toast, tutorial.
-- Offline summary shows days elapsed, business revenue, expenses, net earnings,
-  savings interest, energy restored, and cap notice.
+## Accessibility & feedback
+- Portrait 720×1280 reference; expands vertically on tall Android.
+- Touch targets at least 88 px in reference (44dp).
+- Sound, ambient music, haptics and reduced-motion toggles.
+- Immediate press states, gold CTA, reward toasts, badges, tab fades, collect
+  count updates, and a final tactile paper grain overlay.
 
-## Deliberate MVP exclusions (from spec)
-Generational inheritance, full stock market, multiplayer, 3D world,
-LLM-generated content, online economy, monetisation, advertising, analytics.
-
-## Content targets
-4 backgrounds, 8 skills, 18 roles across 6 paths, 3 businesses, 15 upgrades,
-10 employee roles, 20 events, 10 achievements, 5 properties, 3 relationship
-milestones. All definitions live in `data/` and are validated at startup.
+## Deferred for post-MVP
+Generational inheritance, stock market, deep family system, ads, billing,
+analytics, cloud sync, multiplayer, notifications and live-service content.
