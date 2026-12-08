@@ -1,0 +1,70 @@
+[
+  {
+    "id": "ordinary",
+    "name": "Ordinary Family",
+    "description": "A stable home, a modest savings account, and no safety net beyond that.",
+    "perk": "Balanced attributes. ₹5,000 to begin.",
+    "cash_paise": 500000,
+    "attribute_ranges": {
+      "intelligence": [45, 65],
+      "charisma": [45, 65],
+      "discipline": [45, 65],
+      "creativity": [40, 65],
+      "health": [75, 95],
+      "happiness": [60, 80],
+      "reputation": [10, 25]
+    },
+    "starting_skills": {"communication": 5}
+  },
+  {
+    "id": "struggling",
+    "name": "Financially Struggling",
+    "description": "Every rupee is accounted for. You learned resilience before you learned calculus.",
+    "perk": "High discipline. ₹1,000 to begin.",
+    "cash_paise": 100000,
+    "attribute_ranges": {
+      "intelligence": [40, 65],
+      "charisma": [40, 60],
+      "discipline": [60, 85],
+      "creativity": [45, 75],
+      "health": [65, 85],
+      "happiness": [45, 70],
+      "reputation": [5, 20]
+    },
+    "starting_skills": {"operations": 8, "negotiation": 5}
+  },
+  {
+    "id": "middle_class",
+    "name": "Middle-Class",
+    "description": "A rented flat, a good school, and parents who expect a respectable career.",
+    "perk": "Education head start. ₹25,000 to begin.",
+    "cash_paise": 2500000,
+    "attribute_ranges": {
+      "intelligence": [55, 80],
+      "charisma": [45, 65],
+      "discipline": [50, 75],
+      "creativity": [40, 65],
+      "health": [75, 95],
+      "happiness": [60, 80],
+      "reputation": [20, 35]
+    },
+    "starting_skills": {"programming": 8, "communication": 5}
+  },
+  {
+    "id": "wealthy",
+    "name": "Wealthy Family",
+    "description": "Doors open before you knock. The trick is proving you deserved the key.",
+    "perk": "Capital and connections. ₹1,00,000 to begin.",
+    "cash_paise": 10000000,
+    "attribute_ranges": {
+      "intelligence": [50, 75],
+      "charisma": [60, 80],
+      "discipline": [40, 65],
+      "creativity": [45, 70],
+      "health": [80, 100],
+      "happiness": [55, 80],
+      "reputation": [45, 65]
+    },
+    "starting_skills": {"negotiation": 10, "communication": 8}
+  }
+]

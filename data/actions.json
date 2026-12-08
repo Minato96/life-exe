@@ -1,0 +1,60 @@
+[
+  {
+    "id": "side_hustle",
+    "title": "Side Hustle",
+    "description": "Take quick freelance work. Reliable early cash, rough on your mood.",
+    "icon": "laptop",
+    "energy_milli": 15000,
+    "earn_paise": 50000,
+    "effects": {
+      "attributes": {"discipline": 1},
+      "skills": {"programming": 1, "negotiation": 1},
+      "career_xp": 3,
+      "happiness": -1
+    }
+  },
+  {
+    "id": "self_study",
+    "title": "Self-Study",
+    "description": "Read, experiment, and sharpen your mind. No course fees required.",
+    "icon": "book",
+    "energy_milli": 12000,
+    "effects": {
+      "attributes": {"intelligence": 2, "discipline": 1}
+    }
+  },
+  {
+    "id": "exercise",
+    "title": "Exercise",
+    "description": "Move your body. Health is the one account you cannot borrow against.",
+    "icon": "dumbbell",
+    "energy_milli": 14000,
+    "effects": {
+      "attributes": {"health": 3, "happiness": 1, "discipline": 1}
+    }
+  },
+  {
+    "id": "network",
+    "title": "Network",
+    "description": "Show up, shake hands, remember names. Costs a little; opens doors later.",
+    "icon": "users",
+    "energy_milli": 12000,
+    "cost_paise": 25000,
+    "effects": {
+      "attributes": {"charisma": 2, "reputation": 1, "happiness": 1},
+      "skills": {"communication": 1}
+    }
+  },
+  {
+    "id": "volunteer",
+    "title": "Volunteer",
+    "description": "Give a Saturday to something larger than your bank balance.",
+    "icon": "heart",
+    "energy_milli": 12000,
+    "cost_paise": 10000,
+    "effects": {
+      "attributes": {"reputation": 3, "happiness": 2},
+      "skills": {"communication": 1}
+    }
+  }
+]
