@@ -1,0 +1,8 @@
+# Build artifacts
+build/
+*.apk
+*.aab
+.tools/
+downloads/
+*.log
+.DS_Store
