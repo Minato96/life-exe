@@ -10,7 +10,7 @@ const REQUIRED_ATTRIBUTES := [
 ]
 const REQUIRED_SKILLS := [
 	"programming", "communication", "management", "marketing",
-	"finance", "negotiation", "creativity", "operations",
+	"finance", "negotiation", "creativity", "leadership",
 ]
 const REQUIRED_BALANCE_KEYS := [
 	"seconds_per_game_day", "offline_cap_hours", "starting_age",

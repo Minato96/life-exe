@@ -6,3 +6,9 @@ build/
 downloads/
 *.log
 .DS_Store
+.godot/
+android/build/
+export_presets.local.cfg
+*.keystore
+
+android/

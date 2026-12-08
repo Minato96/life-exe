@@ -150,12 +150,22 @@ func ensure_defaults(target: GameState) -> void:
 		run["lifetime_earned_paise"] = 0
 		run["lifetime_spent_paise"] = 0
 		run["liabilities_paise"] = 0
+	if not (run.get("attributes") is Dictionary):
+		run["attributes"] = {}
 	for attr in ContentDB.REQUIRED_ATTRIBUTES:
-		if not run.get("attributes", {}).has(attr):
+		if not run["attributes"].has(attr):
 			run["attributes"][attr] = 50
+	if not (run.get("skills") is Dictionary):
+		run["skills"] = {}
 	for skill in ContentDB.REQUIRED_SKILLS:
-		if not run.get("skills", {}).has(skill):
+		if not run["skills"].has(skill):
 			run["skills"][skill] = 0
+	if not run.has("cash_paise"):
+		run["cash_paise"] = 0
+	if not run.has("savings_paise"):
+		run["savings_paise"] = 0
+	if not run.has("pending_income_paise"):
+		run["pending_income_paise"] = 0
 	if not (run.get("career") is Dictionary):
 		run["career"] = {"job_id": "", "career_xp": 0, "total_shifts": 0, "total_earnings_paise": 0}
 	if not (run.get("businesses") is Dictionary):
@@ -310,6 +320,10 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 	summary["net_pending_paise"] = int(passive.get("net", 0))
 
 	delayed_notes = _process_delayed_effects(state)
+	if elapsed >= maxi(60, summary_threshold_seconds) and state.world().get("pending_event", {}).is_empty() and int(state.world().get("event_cooldown", 0)) <= 0:
+		var offline_event := _roll_event()
+		if not offline_event.is_empty():
+			summary["event_triggered"] = offline_event.get("id", "")
 	achievements = _evaluate_achievements(state)
 	clock["last_tick_unix"] = now_unix
 	summary["elapsed_real_seconds"] = elapsed
@@ -1075,7 +1089,6 @@ func set_setting(key: String, value: Variant) -> bool:
 			meta[key] = bool(value)
 		_:
 			return false
-	state.meta() = meta
 	return true
 
 
@@ -1089,8 +1102,23 @@ func current_job() -> Dictionary:
 
 
 func format_inr(paise: int) -> String:
-	## Compact display only; the authoritative amount is always integer paise.
-	return "$" if false else _format_rupees(paise)
+	## Compact display only; authoritative amounts are always integer paise.
+	var currency := str(state.meta().get("currency", "INR"))
+	if currency == "INR":
+		return _format_rupees(paise)
+	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
+	var rate := float(rates.get(currency, 1.0))
+	var sign := "-" if paise < 0 else ""
+	var value := absf(float(paise)) / 100.0 * rate
+	var symbol := "$" if currency == "USD" else "€"
+	if value >= 1000000000.0:
+		return "%s%s%.2fB" % [sign, symbol, value / 1000000000.0]
+	if value >= 1000000.0:
+		return "%s%s%.2fM" % [sign, symbol, value / 1000000.0]
+	if value >= 1000.0:
+		return "%s%s%.1fK" % [sign, symbol, value / 1000.0]
+	return "%s%s%.2f" % [sign, symbol, value]
+
 
 
 func _format_rupees(paise: int) -> String:
@@ -1098,11 +1126,9 @@ func _format_rupees(paise: int) -> String:
 	var rupees := absi(paise) / 100
 	var frac := absi(paise) % 100
 	if rupees >= 10000000:
-		var crore := float(rupees) / 10000000.0
-		return "%s₹%.2fCr" % [sign, crore]
+		return "%s₹%.2fCr" % [sign, float(rupees) / 10000000.0]
 	if rupees >= 100000:
-		var lakh := float(rupees) / 100000.0
-		return "%s₹%.2fL" % [sign, lakh]
+		return "%s₹%.2fL" % [sign, float(rupees) / 100000.0]
 	if rupees >= 1000:
 		return "%s₹%s" % [sign, _group_indian(rupees)]
 	return "%s₹%d.%02d" % [sign, rupees, frac]

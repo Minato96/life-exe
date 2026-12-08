@@ -130,7 +130,9 @@ func business_revenue_for(def: Dictionary, biz_state: Dictionary) -> int:
 	for emp_id in biz_state.get("employees", []):
 		var emp: Dictionary = content.employee_by_id.get(str(emp_id), {})
 		total += int(emp.get("revenue_bonus_paise_per_day", 0))
-	return total
+	# Reputation is demand: it scales gross revenue, not operating costs.
+	var reputation := clampi(int(biz_state.get("reputation", 0)), 0, 100)
+	return total * (100 + reputation) / 100
 
 
 func business_operating_for(def: Dictionary, biz_state: Dictionary) -> int:

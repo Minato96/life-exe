@@ -59,6 +59,10 @@ static func canonical(value: Variant) -> Variant:
 		for item in value:
 			arr.append(canonical(item))
 		return arr
+	if value is float and is_finite(value) and is_equal_approx(value, roundf(value)):
+		# JSON parsers may hand whole numbers back as floats; normalizing keeps
+		# checksums stable across a save/load round-trip.
+		return int(value)
 	return value
 
 

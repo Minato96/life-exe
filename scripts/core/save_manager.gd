@@ -112,10 +112,10 @@ func _read_candidate(path: String, idx: int) -> Dictionary:
 		return {"ok": false, "error": "unreadable"}
 	var text := f.get_as_text()
 	f.close()
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary):
+	var json := JSON.new()
+	if json.parse(text) != OK or not (json.data is Dictionary):
 		return {"ok": false, "error": "invalid JSON"}
-	var envelope: Dictionary = parsed
+	var envelope: Dictionary = json.data
 	if envelope.get("format", "") != FORMAT:
 		return {"ok": false, "error": "wrong format"}
 	var version := int(envelope.get("schema_version", -1))
@@ -238,3 +238,14 @@ static func migrate(state_data: Dictionary, from_version: int) -> Dictionary:
 	if migrated.is_empty():
 		return {}
 	return migrated
+
+
+func delete_all() -> bool:
+	var ok := true
+	var candidates := [primary_path(), backup_path(1), backup_path(2), tmp_path()]
+	for path in candidates:
+		if FileAccess.file_exists(path):
+			var err := DirAccess.remove_absolute(path)
+			if err != OK:
+				ok = false
+	return ok
