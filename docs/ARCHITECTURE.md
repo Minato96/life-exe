@@ -130,4 +130,4 @@ save round-trip, backup recovery, checksum, migration, determinism.
 - Release AAB uses a local throwaway verification key; owner signing material is
   not present and publication is explicitly out of scope.
 - Art assets are addressed through `assets/kenney`, `assets/business_plots`, and
-  `assets/ui`; provenance/licensing in `assets/ASSET_REGISTER.csv`.
+  `assets/ui`; provenance/licensing in `docs/ASSET_REGISTER.csv`.
