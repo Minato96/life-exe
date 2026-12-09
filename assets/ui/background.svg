@@ -1,23 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
-  <title>LIFE.EXE twilight world backdrop</title>
-  <desc>Warm atmospheric twilight backdrop: deep obsidian-plum sky with gentle amber-dusk horizon glow.</desc>
+  <title>LIFE.EXE sunlit storybook canvas</title>
+  <desc>Warm sunlit cream storybook backdrop with gentle golden sun glow, pastel lavender bounce, and soft rolling hills and clouds.</desc>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#191625"/>
-      <stop offset="0.38" stop-color="#12101A"/>
-      <stop offset="1" stop-color="#0C0B12"/>
+      <stop offset="0" stop-color="#FCF8F0"/>
+      <stop offset="0.45" stop-color="#F6F1E7"/>
+      <stop offset="1" stop-color="#EDE3D2"/>
     </linearGradient>
-    <radialGradient id="amber_glow" cx="0.72" cy="0.14" r="0.62">
-      <stop offset="0" stop-color="#F2B857" stop-opacity="0.11"/>
-      <stop offset="0.55" stop-color="#C8744A" stop-opacity="0.04"/>
-      <stop offset="1" stop-color="#12101A" stop-opacity="0"/>
+    <radialGradient id="sun_glow" cx="0.86" cy="0.08" r="0.62">
+      <stop offset="0" stop-color="#FFE8A3" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#FFE8A3" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#FCF8F0" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="dusk_plum" cx="0.18" cy="0.65" r="0.58">
-      <stop offset="0" stop-color="#5A457A" stop-opacity="0.10"/>
-      <stop offset="1" stop-color="#0C0B12" stop-opacity="0"/>
+    <radialGradient id="lavender_glow" cx="0.14" cy="0.88" r="0.58">
+      <stop offset="0" stop-color="#E9D5FF" stop-opacity="0.18"/>
+      <stop offset="0.60" stop-color="#E9D5FF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#EDE3D2" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="1080" height="1920" fill="url(#sky)"/>
-  <rect width="1080" height="1920" fill="url(#amber_glow)"/>
-  <rect width="1080" height="1920" fill="url(#dusk_plum)"/>
+  <rect width="1080" height="1920" fill="url(#sun_glow)"/>
+  <rect width="1080" height="1920" fill="url(#lavender_glow)"/>
+  <!-- Subtle warm cloud silhouettes at 0.05 opacity -->
+  <g fill="#C4A882" fill-opacity="0.05">
+    <ellipse cx="220" cy="260" rx="220" ry="64"/>
+    <ellipse cx="340" cy="240" rx="140" ry="52"/>
+    <ellipse cx="860" cy="430" rx="240" ry="68"/>
+    <ellipse cx="740" cy="415" rx="135" ry="48"/>
+  </g>
+  <!-- Subtle warm rolling hill silhouettes at 0.05 opacity -->
+  <path d="M0 1540 Q 280 1420 580 1510 T 1080 1460 L 1080 1920 L 0 1920 Z" fill="#A68B6B" fill-opacity="0.05"/>
+  <path d="M0 1680 Q 340 1590 700 1660 T 1080 1610 L 1080 1920 L 0 1920 Z" fill="#8C7154" fill-opacity="0.05"/>
 </svg>

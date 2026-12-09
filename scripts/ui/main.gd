@@ -514,10 +514,10 @@ func _show_title() -> void:
 	hero.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_layer.add_child(hero)
 
-	# Cinematic atmospheric veil: keeps the glowing city skyline vibrant in the middle
+	# Cinematic atmospheric veil: keeps artwork rich while white title text pops cleanly
 	var veil := TextureRect.new()
 	veil.texture = _gradient_texture(
-		[Color(0.06, 0.05, 0.09, 0.72), Color(0.06, 0.05, 0.09, 0.20), Color(0.06, 0.05, 0.09, 0.58), Color(0.06, 0.05, 0.09, 0.96)],
+		[Color(0.10, 0.08, 0.16, 0.62), Color(0.10, 0.08, 0.16, 0.16), Color(0.10, 0.08, 0.16, 0.55), Color(0.10, 0.08, 0.16, 0.88)],
 		[0.0, 0.34, 0.66, 1.0]
 	)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -538,22 +538,22 @@ func _show_title() -> void:
 	outer.add_theme_constant_override("separation", 12)
 	safe.add_child(outer)
 
-	# Editorial game masthead floating in the calm twilight sky
+	# Bold game masthead floating in the sky
 	var eyebrow := _label("A LIFE SIMULATOR", "Overline")
 	eyebrow.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	eyebrow.add_theme_font_size_override("font_size", 19)
-	eyebrow.add_theme_color_override("font_color", UITheme.GOLD)
+	eyebrow.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
 	outer.add_child(eyebrow)
 
 	var title := _label("LIFE.EXE", "H1")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 126)
-	title.add_theme_color_override("font_color", UITheme.TEXT)
+	title.add_theme_font_size_override("font_size", 112)
+	title.add_theme_color_override("font_color", UITheme.ON_COLOR)
 	outer.add_child(title)
 
 	var tagline := _label("Build a life worth coming back to.", "Quote")
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.add_theme_font_size_override("font_size", 36)
+	tagline.add_theme_font_size_override("font_size", 32)
 	tagline.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
 	outer.add_child(tagline)
 
@@ -561,8 +561,8 @@ func _show_title() -> void:
 	spacer_sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(spacer_sky)
 
-	# Evocative invitation directly above floating tactile buttons (no dark box frame!)
-	var blurb := _wrapped("Start at eighteen with almost nothing. Shape a career, build a block of your own, and come home to a world that keeps turning.", 23, UITheme.IVORY, true)
+	# Evocative invitation directly above floating tactile toy buttons
+	var blurb := _wrapped("Start at eighteen with almost nothing. Shape a career, build a block of your own, and come home to a world that keeps turning.", 23, UITheme.ON_COLOR, true)
 	outer.add_child(blurb)
 
 	var gap := Control.new()
@@ -576,7 +576,7 @@ func _show_title() -> void:
 	var has_save: bool = game.has_save()
 	if has_save:
 		var preview: Dictionary = game.get_save_preview()
-		var continue_btn := _button("Continue Your Life", "PrimaryButton", 96)
+		var continue_btn := _button("Continue Your Life", "WorkButton", 96)
 		continue_btn.pressed.connect(_on_continue_pressed)
 		actions.add_child(continue_btn)
 		if not preview.is_empty():
@@ -590,13 +590,13 @@ func _show_title() -> void:
 			], "Tiny")
 			p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			p_lbl.add_theme_font_size_override("font_size", 18)
-			p_lbl.add_theme_color_override("font_color", UITheme.ACCENT)
+			p_lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
 			actions.add_child(p_lbl)
-	var new_btn := _button("Begin a New Life", "SecondaryButton" if has_save else "PrimaryButton", 92)
+	var new_btn := _button("Begin a New Life", "PrimaryButton", 92)
 	new_btn.pressed.connect(func(): _show_creation(true))
 	actions.add_child(new_btn)
 
-	var about_btn := _button("About & Credits", "GhostButton", 74)
+	var about_btn := _button("About & Credits", "SecondaryButton", 74)
 	about_btn.pressed.connect(_show_about)
 	actions.add_child(about_btn)
 
@@ -723,70 +723,103 @@ func _refresh_action_dock() -> void:
 
 
 func _build_header() -> PanelContainer:
-	## Quiet, refined top game HUD: Cash + Age + Energy meter + subtle Settings gear icon.
+	## Floating Top Toy HUD: transparent container holding chunky 3D Cash Coin Pill,
+	## Energy Pill, and round tactile ? & gear buttons.
 	var panel := PanelContainer.new()
-	var sb := UITheme._surface(Color(0.11, 0.10, 0.16, 0.92), UITheme.HAIRLINE, 24, 0, 12, 1)
-	panel.add_theme_stylebox_override("panel", sb)
-
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 18)
-	margin.add_theme_constant_override("margin_right", 12)
-	margin.add_theme_constant_override("margin_top", 10)
-	margin.add_theme_constant_override("margin_bottom", 10)
-	panel.add_child(margin)
+	panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	margin.add_child(row)
+	row.add_theme_constant_override("separation", 10)
+	panel.add_child(row)
 
-	# Left: Cash (primary) + Age/Day (quiet)
-	var left := _vbox(0)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(left)
-	_header_age = _label("Age 18y · Day 1", "Tiny")
-	_header_age.add_theme_font_size_override("font_size", 17)
-	_header_age.add_theme_color_override("font_color", UITheme.MUTED)
-	left.add_child(_header_age)
-	_header_cash = _label("₹0", "H2")
-	_header_cash.add_theme_font_size_override("font_size", 42)
-	_header_cash.add_theme_color_override("font_color", UITheme.ACCENT)
-	left.add_child(_header_cash)
+	# 1. Floating Cash Coin Pill (#FFFDF8, 2px #22C55E border, 5px #16A34A bottom lip)
+	var cash_pill := PanelContainer.new()
+	var cash_sb := UITheme.toy_pill(UITheme.PANEL, UITheme.ACCENT_PRESS, 24, 12, 8, 5)
+	cash_pill.add_theme_stylebox_override("panel", cash_sb)
+	cash_pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cash_pill.size_flags_stretch_ratio = 1.15
+	cash_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cash_pill)
 
-	# Center-right: Energy bar
+	var cash_row := HBoxContainer.new()
+	cash_row.add_theme_constant_override("separation", 10)
+	cash_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	cash_pill.add_child(cash_row)
+
+	var coin_circle := PanelContainer.new()
+	coin_circle.custom_minimum_size = Vector2(38, 38)
+	coin_circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var coin_sb := UITheme._surface(UITheme.ACCENT, UITheme.ACCENT_LIP, 19, 0, 0, 2)
+	coin_circle.add_theme_stylebox_override("panel", coin_sb)
+	var coin_lbl := _label("₹", "H3")
+	coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	coin_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	coin_lbl.add_theme_font_size_override("font_size", 22)
+	coin_lbl.add_theme_color_override("font_color", UITheme.ON_COLOR)
+	coin_circle.add_child(coin_lbl)
+	cash_row.add_child(coin_circle)
+
+	_header_cash = _label("₹0", "Cash")
+	_header_cash.add_theme_font_size_override("font_size", 30)
+	_header_cash.add_theme_color_override("font_color", UITheme.ACCENT_LIP)
+	_header_cash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_header_cash.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	cash_row.add_child(_header_cash)
+
+	# 2. Floating Energy Pill (#FFFDF8, 2px #F59E0B border, 5px #D97706 bottom lip)
+	var energy_pill := PanelContainer.new()
+	var en_sb := UITheme.toy_pill(UITheme.PANEL, UITheme.GOLD_PRESS, 24, 12, 9, 5)
+	energy_pill.add_theme_stylebox_override("panel", en_sb)
+	energy_pill.custom_minimum_size = Vector2(204, 0)
+	energy_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(energy_pill)
+
+	var en_row := HBoxContainer.new()
+	en_row.add_theme_constant_override("separation", 8)
+	energy_pill.add_child(en_row)
+
+	var en_circle := PanelContainer.new()
+	en_circle.custom_minimum_size = Vector2(34, 34)
+	en_circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	en_circle.add_theme_stylebox_override("panel", UITheme._surface(UITheme.GOLD, UITheme.GOLD_LIP, 17, 0, 0, 2))
+	var en_c := CenterContainer.new()
+	en_circle.add_child(en_c)
+	var coffee_ic := _icon("coffee", 18)
+	coffee_ic.modulate = UITheme.ON_COLOR
+	en_c.add_child(coffee_ic)
+	en_row.add_child(en_circle)
+
+	var energy_pad := MarginContainer.new()
+	energy_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	energy_pad.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	energy_pad.add_theme_constant_override("margin_top", 2)
+	energy_pad.add_theme_constant_override("margin_bottom", 3)
+	en_row.add_child(energy_pad)
+
 	var energy_box := _vbox(5)
-	energy_box.custom_minimum_size = Vector2(156, 0)
+	energy_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	energy_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_header_energy_box = energy_box
-	row.add_child(energy_box)
-	var energy_top := HBoxContainer.new()
-	energy_top.add_theme_constant_override("separation", 6)
-	energy_box.add_child(energy_top)
-	var coffee_ic := _icon("coffee", 20)
-	coffee_ic.modulate = UITheme.GOLD
-	energy_top.add_child(coffee_ic)
-	var en_title := _label("Energy", "Tiny")
-	en_title.add_theme_font_size_override("font_size", 17)
-	en_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	energy_top.add_child(en_title)
-	_header_energy_label = _label("100 / 100", "MonoSmall")
-	_header_energy_label.add_theme_font_size_override("font_size", 18)
-	_header_energy_label.add_theme_color_override("font_color", UITheme.IVORY)
-	energy_top.add_child(_header_energy_label)
-	_header_energy = _bar(0, 100, "EnergyBar", 10)
+	energy_pad.add_child(energy_box)
+	_header_energy_label = _label("100/100", "MonoSmall")
+	_header_energy_label.add_theme_font_size_override("font_size", 17)
+	_header_energy_label.add_theme_color_override("font_color", UITheme.GOLD_LIP)
+	energy_box.add_child(_header_energy_label)
+	_header_energy = _bar(0, 100, "EnergyBar", 12)
 	_header_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	energy_box.add_child(_header_energy)
 
-	# Far right: Tactile icon-only Help (?) and Settings gear buttons
+	# 3. Round ? & gear Toy Buttons (54x54, #FFFDF8, 5px #D6C7B0 lip)
 	var btn_group := HBoxContainer.new()
 	btn_group.add_theme_constant_override("separation", 8)
 	btn_group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(btn_group)
 
-	var help_btn := _hud_icon_button("help", 58, 28, UITheme.GOLD)
+	var help_btn := _hud_icon_button("help", 54, 24, UITheme.GOLD_LIP)
 	help_btn.pressed.connect(_show_help_modal)
 	btn_group.add_child(help_btn)
 
-	var settings_btn := _hud_icon_button("settings", 58, 28, UITheme.IVORY)
+	var settings_btn := _hud_icon_button("settings", 54, 24, UITheme.TEXT)
 	settings_btn.pressed.connect(_open_settings)
 	btn_group.add_child(settings_btn)
 	return panel
@@ -794,15 +827,17 @@ func _build_header() -> PanelContainer:
 
 func _hud_icon_button(icon_name: String, box_size: int, icon_size: int, tint: Color) -> Button:
 	var btn := Button.new()
-	btn.theme_type_variation = "GhostButton"
+	btn.theme_type_variation = "SecondaryButton"
 	btn.custom_minimum_size = Vector2(box_size, box_size)
 	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	btn.focus_mode = Control.FOCUS_ALL
-	var normal_sb := UITheme._surface(Color(1, 0.94, 0.85, 0.06), UITheme.HAIRLINE, 18, 0, 0, 1)
-	var hover_sb := UITheme._surface(Color(0.95, 0.72, 0.34, 0.16), UITheme.HAIRLINE_GOLD, 18, 0, 0, 1)
+	var r := box_size / 2
+	var normal_sb := UITheme.toy_pill(UITheme.PANEL, UITheme.BORDER_LIP, r, 0, 0, 5)
+	var hover_sb := UITheme.toy_pill(UITheme.PANEL_WARM, UITheme.GOLD, r, 0, 0, 5)
+	var press_sb := UITheme.toy_pill(UITheme.PANEL_2, UITheme.BORDER_LIP, r, 0, 0, 2)
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("hover", hover_sb)
-	btn.add_theme_stylebox_override("pressed", hover_sb)
+	btn.add_theme_stylebox_override("pressed", press_sb)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -917,14 +952,15 @@ func _refresh_header() -> void:
 	if is_equal_approx(_display_cash_value, 0.0):
 		_display_cash_value = target
 	_update_cash_display(target, currency, rates)
-	_header_age.text = "Age %s  ·  Day %d" % [game.get_age_string(), game.get_life_days() + 1]
+	if _header_age != null and is_instance_valid(_header_age):
+		_header_age.text = "Age %s  ·  Day %d" % [game.get_age_string(), game.get_life_days() + 1]
 	var max_energy: int = game.max_energy_milli()
 	var energy := int(run.get("energy_milli", 0))
 	_header_energy.max_value = max_energy
 	_header_energy.value = energy
-	_header_energy_label.text = "%s / %s" % [Money.compact_energy(energy), Money.compact_energy(max_energy)]
+	_header_energy_label.text = "%s/%s" % [Money.compact_energy(energy), Money.compact_energy(max_energy)]
 	var low_energy := max_energy > 0 and float(energy) / float(max_energy) <= 0.22
-	_header_energy_label.add_theme_color_override("font_color", UITheme.CORAL if low_energy else UITheme.IVORY)
+	_header_energy_label.add_theme_color_override("font_color", UITheme.CORAL if low_energy else UITheme.GOLD_LIP)
 	_refresh_action_dock()
 	if _snap_cash_paise < 0:
 		_capture_hud_snapshot()
@@ -969,19 +1005,34 @@ func _refresh_nav() -> void:
 				break
 
 	var base_names := {"life": "Life", "career": "Career", "business": "Empire", "relationships": "People"}
+	var tab_colors := {
+		"life": [UITheme.CORAL_TINT, UITheme.CORAL, UITheme.CORAL_LIP],
+		"career": [UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP],
+		"business": [UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP],
+		"relationships": [UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP],
+	}
+	var idle_sb := UITheme._surface(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 20, 0, 0, 0)
 	for tab_id in _nav_buttons:
 		var active: bool = tab_id == _active_tab
 		var btn: Button = _nav_buttons[tab_id]
 		var highlight: bool = (str(tab_id) == "business" and ob_step == 2)
-		btn.theme_type_variation = "NavActive" if (active or highlight) else "NavButton"
+		var palette: Array = tab_colors.get(str(tab_id), [UITheme.GOLD_TINT, UITheme.GOLD, UITheme.GOLD_LIP])
+		if active or highlight:
+			var act_sb := UITheme.toy_pill(palette[0], palette[1], 20, 0, 0, 4)
+			for st in ["normal", "hover", "pressed"]:
+				btn.add_theme_stylebox_override(st, act_sb)
+		else:
+			btn.add_theme_stylebox_override("normal", idle_sb)
+			btn.add_theme_stylebox_override("pressed", idle_sb)
+			btn.add_theme_stylebox_override("hover", UITheme._surface(UITheme.PANEL_2, Color(0, 0, 0, 0), 20, 0, 0, 0))
 		if _nav_labels.has(tab_id):
 			var lbl: Label = _nav_labels[tab_id]
 			var show_dot: bool = (str(tab_id) == "business" and has_biz_ready) or (str(tab_id) == "career" and has_promo_ready)
 			lbl.text = str(base_names.get(tab_id, tab_id)) + (" •" if show_dot and not active else "")
-			lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if (active or highlight or show_dot) else UITheme.DIM)
+			lbl.add_theme_color_override("font_color", palette[2] if (active or highlight) else (UITheme.GOLD_LIP if show_dot else UITheme.MUTED))
 		if _nav_icons.has(tab_id):
 			var ic: TextureRect = _nav_icons[tab_id]
-			ic.modulate = UITheme.GOLD if (active or highlight) else Color(0.55, 0.52, 0.64, 0.9)
+			ic.modulate = palette[1] if (active or highlight) else UITheme.DIM
 
 
 func _switch_tab(tab_id: String) -> void:
@@ -1023,17 +1074,16 @@ func _refresh_tab() -> void:
 # ---------------------------------------------------------------------------
 
 func _home_scene_art(run: Dictionary) -> String:
-	## Visually reflects your actual home progression: highest owned property,
-	## or your starting origin neighborhood until you buy real estate.
+	## Warm sunlit home backdrop — never uses gloomy dark night stock photos!
 	var props: Dictionary = run.get("properties", {})
 	var best_prop := ""
 	for prop in content.properties:
 		var pid := str(prop.get("id", ""))
 		if bool(props.get(pid, {}).get("owned", false)):
 			best_prop = pid
-	if not best_prop.is_empty() and PROPERTY_ART.has(best_prop):
+	if not best_prop.is_empty() and best_prop != "city_apartment" and PROPERTY_ART.has(best_prop):
 		return str(PROPERTY_ART[best_prop])
-	return _origin_art_for(str(run.get("background_id", "ordinary")))
+	return "res://assets/business_plots/business_agency_l1.webp"
 
 
 func _build_life_tab() -> void:
@@ -1047,45 +1097,27 @@ func _build_life_tab() -> void:
 	var rank: Dictionary = game.get_life_rank()
 	var ob_step := int(state.world().get("onboarding_step", 3))
 
-	# 1. COMPACT LIVING WORLD HEADER (Clear Rank + Clearly Labeled Net Worth)
-	var hero := _card("ArtCard")
-	var hero_v := _vbox(0)
-	hero.add_child(hero_v)
-	var net_worth_text := "Net Worth " + Money.format(game.economy.net_worth(state), currency, rates)
-	var streak_days := int(run.get("streak_days", 0))
-	var streak_pct := game.simulation.streak_bonus_pct()
-	var subtitle := "%s  ·  Age %s" % [job_title, game.get_age_string()]
-	if streak_days >= 2:
-		subtitle += "  ·  🔥 %dd (+%d%% pay)" % [streak_days, streak_pct]
-	hero_v.add_child(_scene_banner(
-		_home_scene_art(run),
-		196,
-		"Rank %d/6 · %s" % [int(rank.get("tier", 1)), str(rank.get("title", "Broke Teen"))],
-		str(run.get("name", "Alex")),
-		subtitle,
-		net_worth_text,
-		28.0,
-		28.0
-	))
-	_content.add_child(hero)
+	# 1. PLAYABLE CHARACTER STAGE (Illustrated backdrop + 78x78 sticker portrait + floating pills)
+	_content.add_child(_build_character_stage(run, state, job_title, rank, currency, rates))
 
 	# 1b. DANGER WARNING BANNER (Real stakes — Health Collapse / Debt / Burnout!)
 	var danger: Dictionary = game.get_danger_warning()
 	if not danger.is_empty():
-		var warn_card := _accent_card(UITheme.CORAL, Color("#2A151B"))
+		var warn_card := _accent_card(UITheme.CORAL, Color("#FFF1F2"))
 		var wrow := HBoxContainer.new()
 		wrow.add_theme_constant_override("separation", 10)
 		warn_card.add_child(wrow)
-		var w_lbl := _wrapped("⚠  " + str(danger.get("text", "")), 19, UITheme.CORAL)
+		var w_lbl := _wrapped("⚠  " + str(danger.get("text", "")), 19, UITheme.CORAL_LIP)
 		w_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		wrow.add_child(w_lbl)
 		_content.add_child(warn_card)
 
-	# 2. VISIBLE LIFE DIRECTION — NEXT GOAL MILESTONE BANNER (Always clear what to aim for!)
+	# 2. VISIBLE LIFE DIRECTION — NEXT GOAL MILESTONE BANNER
 	var milestone: Dictionary = game.get_next_milestone()
 	if not milestone.is_empty():
-		var is_ready := bool(milestone.get("ready", false))
-		var m_card := _accent_card(UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT, UITheme.PANEL_WARM if is_ready else Color("#151E24"))
+		var is_legend_done := str(milestone.get("id", "")) == "legend_50l" and int(milestone.get("pct", 0)) >= 100
+		var is_ready := bool(milestone.get("ready", false)) or is_legend_done
+		var m_card := _accent_card(UITheme.GOLD if is_ready else UITheme.ACCENT, UITheme.PANEL_WARM if is_ready else Color("#F0FDF4"))
 		var mv := _vbox(8)
 		m_card.add_child(mv)
 		var mrow := HBoxContainer.new()
@@ -1094,21 +1126,31 @@ func _build_life_tab() -> void:
 		var mleft := _vbox(2)
 		mleft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mrow.add_child(mleft)
-		var m_over := _label("NEXT GOAL" + ("  ·  READY!" if is_ready else ""), "Overline")
-		m_over.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT)
+		var over_text := "★ LIVING LEGEND ACHIEVED!" if is_legend_done else ("NEXT GOAL" + ("  ·  READY!" if is_ready else ""))
+		var m_over := _label(over_text, "Overline")
+		m_over.add_theme_color_override("font_color", UITheme.GOLD_LIP if is_ready else UITheme.ACCENT_LIP)
 		mleft.add_child(m_over)
-		mleft.add_child(_wrapped(str(milestone.get("label", "")), 20, UITheme.IVORY))
-		var cta_tab := str(milestone.get("cta_tab", "life"))
-		var cta_lbl := str(milestone.get("cta_label", ""))
-		if cta_tab != "life" and not cta_lbl.is_empty():
-			var go_btn := _link_button(cta_lbl)
-			go_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			go_btn.pressed.connect(func(): _switch_tab(cta_tab))
-			mrow.add_child(go_btn)
-		mv.add_child(_colored_bar(int(milestone.get("pct", 0)), 100, UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT, 7))
+		mleft.add_child(_wrapped(str(milestone.get("label", "")), 20, UITheme.TEXT))
+		if is_legend_done:
+			var ret_btn := _button("Retire & Score →", "WorkButton", 54)
+			ret_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+			ret_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			ret_btn.custom_minimum_size = Vector2(210, 54)
+			ret_btn.add_theme_font_size_override("font_size", 19)
+			ret_btn.pressed.connect(func(): game.retire_now())
+			mrow.add_child(ret_btn)
+		else:
+			var cta_tab := str(milestone.get("cta_tab", "life"))
+			var cta_lbl := str(milestone.get("cta_label", ""))
+			if cta_tab != "life" and not cta_lbl.is_empty():
+				var go_btn := _link_button(cta_lbl)
+				go_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				go_btn.pressed.connect(func(): _switch_tab(cta_tab))
+				mrow.add_child(go_btn)
+		mv.add_child(_colored_bar(int(milestone.get("pct", 0)), 100, UITheme.GOLD if is_ready else UITheme.ACCENT, 12))
 		_content.add_child(m_card)
 
-	# 2b. 3-STEP LIGHTWEIGHT SPOTLIGHT CUE (Days 1-2 only — zero text-wall tutorial!)
+	# 2b. 3-STEP LIGHTWEIGHT SPOTLIGHT CUE (Days 1-2 only)
 	if ob_step < 3:
 		var cue_text := ""
 		match ob_step:
@@ -1119,30 +1161,52 @@ func _build_life_tab() -> void:
 			2:
 				cue_text = "👆 Tap Empire in the bottom bar to see the first business you're saving for."
 		if not cue_text.is_empty():
-			var cue_card := _accent_card(UITheme.GOLD_BRIGHT, Color("#241E14"))
-			cue_card.add_child(_wrapped(cue_text, 19, UITheme.GOLD_BRIGHT))
+			var cue_card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
+			cue_card.add_child(_wrapped(cue_text, 19, UITheme.ACCENT_DARK))
 			_content.add_child(cue_card)
 
-	# 3. COMPACT 2-LINE LIVING STORY TICKER (Latest moments right in front of you!)
+	# 3. WARM STORYBOOK "TODAY'S STORY" CARD
 	_content.add_child(_build_live_chronicle_card(run, state))
 
-	# 4. SYMMETRICAL 3x2 GAME ACTION PILLS (1-tap, boosted payouts visible, zero prose clutter!)
+	# 4. CHUNKY 2x2 FULL-COLOR TOY ACTION GRID (NO math soup!)
+	var actions_by_id: Dictionary = {}
+	for act in content.actions:
+		actions_by_id[str(act.get("id", ""))] = act
+
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	var work_tile := _quick_work_tile(job, run, currency, rates, ob_step == 0 and not job.is_empty())
-	grid.add_child(work_tile)
-	for action in content.actions:
-		var aid := str(action.get("id", ""))
-		var spotlight := (ob_step == 0 and job.is_empty() and aid == "side_hustle") or (aid == "exercise" and int(attrs.get("health", 100)) <= 30)
-		grid.add_child(_action_tile(action, spotlight))
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+
+	grid.add_child(_quick_work_tile(job, run, currency, rates, ob_step == 0 and not job.is_empty()))
+	if actions_by_id.has("self_study"):
+		var ss: Dictionary = actions_by_id["self_study"]
+		grid.add_child(_toy_action_tile(ss, "Self-Study", "+2 Intel · -%s EN" % Money.compact_energy(int(ss.get("energy_milli", 12000))), "StudyButton", false))
+	if actions_by_id.has("exercise"):
+		var ex: Dictionary = actions_by_id["exercise"]
+		grid.add_child(_toy_action_tile(ex, "Workout", "+3 Health · -%s EN" % Money.compact_energy(int(ex.get("energy_milli", 14000))), "HealthButton", int(attrs.get("health", 100)) <= 30))
+	if actions_by_id.has("network"):
+		var nw: Dictionary = actions_by_id["network"]
+		grid.add_child(_toy_action_tile(nw, "Socialize", "+2 Charisma · -%s EN" % Money.compact_energy(int(nw.get("energy_milli", 12000))), "SocialButton", false))
 	_content.add_child(grid)
 
-	# 5. CLEAN VITALS + COMPACT 4-CHIP TRAIT BAR (All 7 stats visible, zero form bloat!)
+	# 4b. COMPACT 2-PILL BONUS STRIP (Side Hustle + Volunteer)
+	var bonus_row := HBoxContainer.new()
+	bonus_row.add_theme_constant_override("separation", 10)
+	if actions_by_id.has("side_hustle"):
+		var sh: Dictionary = actions_by_id["side_hustle"]
+		var sh_tag := "+" + Money.format(int(sh.get("earn_paise", 50000)), currency, rates)
+		bonus_row.add_child(_bonus_strip_pill(sh, "Side Hustle", sh_tag, UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP, ob_step == 0 and job.is_empty()))
+	if actions_by_id.has("volunteer"):
+		var vol: Dictionary = actions_by_id["volunteer"]
+		bonus_row.add_child(_bonus_strip_pill(vol, "Volunteer", "+3 Rep", UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP, false))
+	if bonus_row.get_child_count() > 0:
+		_content.add_child(bonus_row)
+
+	# 5. CHUNKY CANDY VITALS + SOLID PASTEL TRAIT PILLS
 	var vitals_card := _card()
-	var vv := _vbox(12)
+	var vv := _vbox(14)
 	vitals_card.add_child(vv)
 	var vitals_grid := GridContainer.new()
 	vitals_grid.columns = 3
@@ -1154,7 +1218,7 @@ func _build_life_tab() -> void:
 	var rep_val := int(attrs.get("reputation", 0))
 	vitals_grid.add_child(_mini_meter("Health" + (" !" if hp_val < 30 else ""), hp_val, UITheme.CORAL))
 	vitals_grid.add_child(_mini_meter("Mood" + (" !" if mood_val < 30 else ""), mood_val, UITheme.CORAL if mood_val < 30 else UITheme.PURPLE))
-	vitals_grid.add_child(_mini_meter("Reputation", rep_val, UITheme.GOLD))
+	vitals_grid.add_child(_mini_meter("Rep", rep_val, UITheme.GOLD))
 
 	vv.add_child(_hdivider())
 
@@ -1162,13 +1226,13 @@ func _build_life_tab() -> void:
 	chip_row.add_theme_constant_override("separation", 8)
 	vv.add_child(chip_row)
 	var trait_chips := [
-		["INT", int(attrs.get("intelligence", 0)), UITheme.BLUE],
-		["CHA", int(attrs.get("charisma", 0)), UITheme.GOLD_BRIGHT],
-		["DSC", int(attrs.get("discipline", 0)), UITheme.ACCENT],
-		["CRT", int(attrs.get("creativity", 0)), UITheme.PURPLE],
+		["INT", int(attrs.get("intelligence", 0)), UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP],
+		["CHA", int(attrs.get("charisma", 0)), UITheme.GOLD_TINT, UITheme.GOLD, UITheme.GOLD_LIP],
+		["DSC", int(attrs.get("discipline", 0)), UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP],
+		["CRT", int(attrs.get("creativity", 0)), UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP],
 	]
 	for tc in trait_chips:
-		var chip := _pill_badge("%s %d" % [str(tc[0]), int(tc[1])], tc[2])
+		var chip := _trait_pastel_pill("%s %d" % [str(tc[0]), int(tc[1])], tc[2], tc[3], tc[4])
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		chip_row.add_child(chip)
 	_content.add_child(vitals_card)
@@ -1177,26 +1241,141 @@ func _build_life_tab() -> void:
 	var unlocked: Array = run.get("achievements", [])
 	var foot_row := HBoxContainer.new()
 	foot_row.add_theme_constant_override("separation", 10)
-	var trophy_btn := _button("Trophies  ·  %d / %d" % [unlocked.size(), content.achievements.size()], "SecondaryButton", 62)
+	var trophy_btn := _button("Trophies  ·  %d / %d" % [unlocked.size(), content.achievements.size()], "SecondaryButton", 64)
 	trophy_btn.add_theme_font_size_override("font_size", 19)
 	trophy_btn.pressed.connect(_show_achievements_modal)
 	foot_row.add_child(trophy_btn)
-	var vitals_btn := _button("All Traits & Goals", "SecondaryButton", 62)
+	var vitals_btn := _button("All Traits & Goals", "SecondaryButton", 64)
 	vitals_btn.add_theme_font_size_override("font_size", 19)
 	vitals_btn.pressed.connect(_show_vitals_modal)
 	foot_row.add_child(vitals_btn)
 	_content.add_child(foot_row)
 
 
+func _build_character_stage(run: Dictionary, state: GameState, job_title: String, rank: Dictionary, currency: String, rates: Dictionary) -> Control:
+	var hero := _card("ArtCard")
+	var stage := Control.new()
+	stage.custom_minimum_size = Vector2(0, 224)
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.clip_contents = true
+	hero.add_child(stage)
+
+	# Illustrated world backdrop
+	var bg_tex := _art(_home_scene_art(run))
+	if bg_tex != null:
+		var bg_img := _rounded_texture(bg_tex, 24.0, 24.0)
+		bg_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		stage.add_child(bg_img)
+
+	# Soft dark readability scrim ONLY over the artwork behind white character text
+	var scrim := TextureRect.new()
+	scrim.texture = _gradient_texture(
+		[Color(0.08, 0.06, 0.14, 0.22), Color(0.08, 0.06, 0.14, 0.18), Color(0.08, 0.06, 0.14, 0.78)],
+		[0.0, 0.42, 1.0]
+	)
+	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(scrim)
+
+	var pad := MarginContainer.new()
+	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pad.add_theme_constant_override("margin_left", 16)
+	pad.add_theme_constant_override("margin_right", 16)
+	pad.add_theme_constant_override("margin_top", 14)
+	pad.add_theme_constant_override("margin_bottom", 14)
+	stage.add_child(pad)
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	pad.add_child(outer)
+
+	# Top floating cheerful pills: ★ RANK 6 · LIVING LEGEND (Gold) + Age 18y · Day 61 (White)
+	var top_pills := HBoxContainer.new()
+	top_pills.add_theme_constant_override("separation", 8)
+	outer.add_child(top_pills)
+
+	var rank_pill := PanelContainer.new()
+	rank_pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.GOLD, UITheme.GOLD_LIP, 16, 12, 5, 3))
+	var rank_lbl := _label("★ RANK %d · %s" % [int(rank.get("tier", 1)), str(rank.get("title", "Broke Teen")).to_upper()], "Overline")
+	rank_lbl.add_theme_font_size_override("font_size", 14)
+	rank_lbl.add_theme_color_override("font_color", UITheme.ACCENT_DARK)
+	rank_pill.add_child(rank_lbl)
+	top_pills.add_child(rank_pill)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_pills.add_child(spacer)
+
+	var age_pill := PanelContainer.new()
+	age_pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.PANEL, UITheme.BORDER_LIP, 16, 12, 5, 3))
+	_header_age = _label("Age %s · Day %d" % [game.get_age_string(), game.get_life_days() + 1], "Tiny")
+	_header_age.add_theme_font_size_override("font_size", 15)
+	_header_age.add_theme_color_override("font_color", UITheme.TEXT)
+	age_pill.add_child(_header_age)
+	top_pills.add_child(age_pill)
+
+	var v_spacer := Control.new()
+	v_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(v_spacer)
+
+	# Bottom row: 78x78 Circular Sticker Portrait + Bold White Name/Job/Streak + Net Worth White Pill
+	var bot := HBoxContainer.new()
+	bot.add_theme_constant_override("separation", 14)
+	outer.add_child(bot)
+
+	var player_name := str(run.get("name", "Alex"))
+	var seed_val := int(run.get("seed", abs(player_name.hash())))
+	var avatar_path := str(AVATAR_ART[abs(seed_val) % AVATAR_ART.size()])
+	bot.add_child(_portrait_circle(avatar_path, 78, true))
+
+	var info := _vbox(2)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bot.add_child(info)
+
+	var name_lbl := _label(player_name, "H2")
+	name_lbl.add_theme_font_size_override("font_size", 34)
+	name_lbl.add_theme_color_override("font_color", UITheme.ON_COLOR)
+	info.add_child(name_lbl)
+
+	var streak_days := int(run.get("streak_days", 0))
+	var streak_pct := game.simulation.streak_bonus_pct()
+	var sub_text := job_title
+	if streak_days >= 2:
+		sub_text += "  ·  🔥 %dd (+%d%%)" % [streak_days, streak_pct]
+	var sub_lbl := _label(sub_text, "Tiny")
+	sub_lbl.add_theme_font_size_override("font_size", 17)
+	sub_lbl.add_theme_color_override("font_color", Color("#FFFBEB"))
+	info.add_child(sub_lbl)
+
+	var nw_pill := PanelContainer.new()
+	nw_pill.size_flags_vertical = Control.SIZE_SHRINK_END
+	nw_pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.PANEL, UITheme.BORDER_LIP, 16, 12, 6, 3))
+	var nw_lbl := _label("Net Worth " + Money.format(game.economy.net_worth(state), currency, rates), "Tiny")
+	nw_lbl.add_theme_font_size_override("font_size", 15)
+	nw_lbl.add_theme_color_override("font_color", UITheme.TEXT)
+	nw_pill.add_child(nw_lbl)
+	bot.add_child(nw_pill)
+
+	_set_mouse_ignore_recursive(stage)
+	return hero
+
+
 func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
-	var card := _card()
+	## Warm Storybook "TODAY'S STORY" Card (#FFFBEB with 5px #EAB308 bottom lip)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UITheme.toy_card(UITheme.PANEL_WARM, Color("#EAB308"), Color("#EAB308"), 24, 18, 8))
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var v := _vbox(8)
 	card.add_child(v)
 
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	v.add_child(head)
-	var tag := _label("DAY %d  ·  YOUR STORY" % (game.get_life_days() + 1), "Overline")
+	var tag := _label("TODAY'S STORY  ·  DAY %d" % (game.get_life_days() + 1), "Overline")
+	tag.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(tag)
 	if game.economy.pending(state) > 0:
@@ -1212,9 +1391,9 @@ func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
 
 	var feed: Array = run.get("feed", [])
 	if feed.is_empty():
-		v.add_child(_wrapped("Day 1 begins. Make your first move below or press + DAY.", 19, UITheme.IVORY))
+		v.add_child(_wrapped("Day 1 begins. Make your first move below or press + DAY.", 20, UITheme.TEXT))
 	else:
-		var start := maxi(0, feed.size() - 2)
+		var start := maxi(0, feed.size() - 3)
 		for i in range(feed.size() - 1, start - 1, -1):
 			var item: Dictionary = feed[i]
 			var row := HBoxContainer.new()
@@ -1224,22 +1403,20 @@ func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
 			dot.add_theme_color_override("font_color", _feed_color(str(item.get("kind", "action"))))
 			row.add_child(dot)
 			var is_latest := i == feed.size() - 1
-			row.add_child(_wrapped(str(item.get("text", "")), 19 if is_latest else 17, UITheme.IVORY if is_latest else UITheme.MUTED))
+			row.add_child(_wrapped(str(item.get("text", "")), 20 if is_latest else 17, UITheme.TEXT if is_latest else UITheme.MUTED))
 			v.add_child(row)
 	return card
 
 
-func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates: Dictionary, spotlight: bool = false) -> Button:
+func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates: Dictionary, _spotlight: bool = false) -> Button:
 	var btn := Button.new()
-	btn.theme_type_variation = "ChoiceButton"
-	btn.custom_minimum_size = Vector2(0, 102)
+	btn.theme_type_variation = "WorkButton"
+	btn.custom_minimum_size = Vector2(0, 108)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
-	if spotlight:
-		btn.add_theme_stylebox_override("normal", UITheme._surface(Color("#25201A"), UITheme.GOLD_BRIGHT, 20, 0, 8, 2))
 	var has_job := not job.is_empty()
 	var can_work := true
-	var sub_text := "Land a job →"
+	var tag_text := "Find Role →"
 	var title_text := "Get a Job"
 	if has_job:
 		var cost := int(job.get("energy_cost_milli", 0))
@@ -1248,13 +1425,9 @@ func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates:
 		var eff_sal := base_sal * (100 + s_pct) / 100
 		can_work = int(run.get("energy_milli", 0)) >= cost
 		title_text = "Work Shift"
-		sub_text = "+%s%s · -%s EN" % [
-			Money.format(eff_sal, currency, rates),
-			(" 🔥" if s_pct > 0 else ""),
-			Money.compact_energy(cost),
-		]
+		tag_text = "+%s%s · -%s EN" % [Money.format(eff_sal, currency, rates), (" 🔥" if s_pct > 0 else ""), Money.compact_energy(cost)]
 		if not can_work:
-			btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
+			btn.modulate = Color(1, 1, 1, 0.58)
 		btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
 	else:
 		btn.pressed.connect(func():
@@ -1262,63 +1435,11 @@ func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates:
 			_switch_tab("career")
 		)
 	_wire_click(btn)
-
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	btn.add_child(margin)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(row)
-	row.add_child(_tinted_medallion("briefcase", UITheme.GOLD_BRIGHT if not has_job else UITheme.ACCENT, 42))
-	var tbox := _vbox(2)
-	tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(tbox)
-	var t := _label(title_text, "H3")
-	t.add_theme_font_size_override("font_size", 22)
-	tbox.add_child(t)
-	var s := _label(sub_text, "Tiny")
-	s.add_theme_font_size_override("font_size", 16)
-	s.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if not has_job else (UITheme.ACCENT if can_work else UITheme.CORAL))
-	tbox.add_child(s)
-	_set_mouse_ignore_recursive(margin)
+	_populate_toy_action_btn(btn, "briefcase", title_text, tag_text)
 	return btn
 
 
-func _action_gain_summary(action: Dictionary) -> String:
-	var parts: Array[String] = []
-	var earn := int(action.get("earn_paise", 0))
-	var cash_cost := int(action.get("cost_paise", 0))
-	if earn > 0:
-		parts.append("+" + _money(earn))
-	if cash_cost > 0:
-		parts.append("-" + _money(cash_cost))
-	var effects: Dictionary = action.get("effects", {})
-	var attrs: Dictionary = effects.get("attributes", {})
-	var short_names := {
-		"intelligence": "Intel",
-		"discipline": "Disc",
-		"health": "Health",
-		"happiness": "Mood",
-		"charisma": "Char",
-		"reputation": "Rep",
-		"creativity": "Creat",
-	}
-	var added := 0
-	for key in attrs:
-		var delta := int(attrs[key])
-		if delta > 0 and added < 2:
-			parts.append("+%d %s" % [delta, str(short_names.get(key, _pretty(str(key))))])
-			added += 1
-	return " · ".join(parts)
-
-
-func _action_tile(action: Dictionary, spotlight: bool = false) -> Button:
+func _toy_action_tile(action: Dictionary, display_title: String, tag_text: String, btn_variation: String, _spotlight: bool = false) -> Button:
 	var energy_cost := int(action.get("energy_milli", 0))
 	var cash_cost := int(action.get("cost_paise", 0))
 	var action_id := str(action.get("id", ""))
@@ -1326,24 +1447,87 @@ func _action_tile(action: Dictionary, spotlight: bool = false) -> Button:
 	var has_cash := game.economy.cash(game.state) >= cash_cost
 	var available: bool = has_energy and has_cash
 
-	var accent := UITheme.GOLD
-	match action_id:
-		"side_hustle": accent = UITheme.ACCENT
-		"self_study": accent = UITheme.BLUE
-		"exercise": accent = UITheme.CORAL
-		"network": accent = UITheme.GOLD
-		"volunteer": accent = UITheme.PURPLE
-
 	var btn := Button.new()
-	btn.theme_type_variation = "ChoiceButton"
-	btn.custom_minimum_size = Vector2(0, 102)
+	btn.theme_type_variation = btn_variation
+	btn.custom_minimum_size = Vector2(0, 108)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
-	if spotlight:
-		var sp_col := UITheme.CORAL if action_id == "exercise" else UITheme.GOLD_BRIGHT
-		btn.add_theme_stylebox_override("normal", UITheme._surface(Color("#251D22"), sp_col, 20, 0, 8, 2))
 	if not available:
-		btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
+		btn.modulate = Color(1, 1, 1, 0.58)
+	btn.pressed.connect(func(): _after_result(game.perform_action(action_id), "cash" if int(action.get("earn_paise", 0)) > 0 else "success"))
+	_wire_click(btn)
+	_populate_toy_action_btn(btn, str(action.get("icon", "spark")), display_title, tag_text)
+	return btn
+
+
+func _populate_toy_action_btn(btn: Button, icon_name: String, title_text: String, tag_text: String) -> void:
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 10)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	btn.add_child(margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(row)
+
+	# White icon in translucent circle
+	var circle := PanelContainer.new()
+	circle.custom_minimum_size = Vector2(48, 48)
+	circle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	circle.add_theme_stylebox_override("panel", UITheme._surface(Color(1, 1, 1, 0.24), Color(0, 0, 0, 0), 24, 0, 0, 0))
+	var cc := CenterContainer.new()
+	circle.add_child(cc)
+	var ic := _icon(icon_name, 26)
+	ic.modulate = UITheme.ON_COLOR
+	cc.add_child(ic)
+	row.add_child(circle)
+
+	var tbox := _vbox(5)
+	tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(tbox)
+
+	var t := _label(title_text, "H2")
+	t.add_theme_font_size_override("font_size", 23)
+	t.add_theme_color_override("font_color", UITheme.ON_COLOR)
+	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.30))
+	t.add_theme_constant_override("shadow_offset_y", 2)
+	t.add_theme_constant_override("shadow_outline_size", 1)
+	tbox.add_child(t)
+
+	var tag_wrap := HBoxContainer.new()
+	tbox.add_child(tag_wrap)
+	var tag_pill := PanelContainer.new()
+	tag_pill.add_theme_stylebox_override("panel", UITheme._pill(Color(0, 0, 0, 0.24), Color(0, 0, 0, 0), 12, 10, 4))
+	var tag_lbl := _label(tag_text, "H3")
+	tag_lbl.add_theme_font_size_override("font_size", 15)
+	tag_lbl.add_theme_color_override("font_color", UITheme.ON_COLOR)
+	tag_pill.add_child(tag_lbl)
+	tag_wrap.add_child(tag_pill)
+
+	_set_mouse_ignore_recursive(margin)
+
+
+func _bonus_strip_pill(action: Dictionary, title_text: String, tag_text: String, bg: Color, border: Color, ink: Color, spotlight: bool = false) -> Button:
+	var energy_cost := int(action.get("energy_milli", 0))
+	var cash_cost := int(action.get("cost_paise", 0))
+	var action_id := str(action.get("id", ""))
+	var available := int(game.state.run().get("energy_milli", 0)) >= energy_cost and game.economy.cash(game.state) >= cash_cost
+
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 62)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.focus_mode = Control.FOCUS_ALL
+	var lip := UITheme.GOLD if spotlight else ink
+	btn.add_theme_stylebox_override("normal", UITheme.toy_pill(bg, lip, 20, 14, 8, 5))
+	btn.add_theme_stylebox_override("hover", UITheme.toy_pill(bg.lightened(0.04), lip, 20, 14, 8, 5))
+	btn.add_theme_stylebox_override("pressed", UITheme.toy_pill(bg.darkened(0.05), lip, 20, 14, 10, 2))
+	if not available:
+		btn.modulate = Color(1, 1, 1, 0.56)
 	btn.pressed.connect(func(): _after_result(game.perform_action(action_id), "cash" if int(action.get("earn_paise", 0)) > 0 else "success"))
 	_wire_click(btn)
 
@@ -1351,31 +1535,37 @@ func _action_tile(action: Dictionary, spotlight: bool = false) -> Button:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 14)
 	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 10)
 	btn.add_child(margin)
 
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	top.alignment = BoxContainer.ALIGNMENT_CENTER
-	margin.add_child(top)
-	top.add_child(_tinted_medallion(str(action.get("icon", "spark")), accent, 42))
-	var tbox := _vbox(2)
-	tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(tbox)
-	var title := _label(str(action.get("title", "Action")), "H3")
-	title.add_theme_font_size_override("font_size", 22)
-	tbox.add_child(title)
-	var gain_str := _action_gain_summary(action)
-	var meta_text := ("%s · -%s EN" % [gain_str, Money.compact_energy(energy_cost)]) if not gain_str.is_empty() else ("-%s EN" % Money.compact_energy(energy_cost))
-	var meta := _label(meta_text, "Tiny")
-	meta.add_theme_font_size_override("font_size", 15)
-	meta.add_theme_color_override("font_color", accent if available else UITheme.CORAL)
-	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tbox.add_child(meta)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(row)
+
+	var ic := _icon(str(action.get("icon", "spark")), 20)
+	ic.modulate = border
+	row.add_child(ic)
+
+	var lbl := _label("%s · %s" % [title_text, tag_text], "Tiny")
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", ink)
+	row.add_child(lbl)
+
 	_set_mouse_ignore_recursive(margin)
 	return btn
+
+
+func _trait_pastel_pill(text: String, bg: Color, border: Color, ink: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UITheme._pill(bg, border, 16, 10, 8))
+	var lbl := _label(text, "MonoSmall")
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 18)
+	lbl.add_theme_color_override("font_color", ink)
+	p.add_child(lbl)
+	return p
 
 
 func _build_relationship_card() -> Control:
@@ -1492,7 +1682,7 @@ func _build_career_tab() -> void:
 		var bv := _vbox(14)
 		body.add_child(bv)
 
-		var work_btn := _button("Clock In  ·  +" + Money.format(int(job.get("salary_paise_per_day", 0)), currency, rates), "PrimaryButton", 90)
+		var work_btn := _button("Clock In  ·  +" + Money.format(int(job.get("salary_paise_per_day", 0)), currency, rates), "WorkButton", 88)
 		work_btn.disabled = int(run.get("energy_milli", 0)) < int(job.get("energy_cost_milli", 0))
 		work_btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
 		bv.add_child(work_btn)
@@ -1506,7 +1696,7 @@ func _build_career_tab() -> void:
 		if not next_role.is_empty():
 			var next_status: Dictionary = game.simulation.requirements_for_job(str(next_role.get("id", "")))
 			var next_text := "Ready for promotion to %s!" % str(next_role.get("title", "")) if next_status.get("ok", false) else "Next promotion (%s): %s" % [str(next_role.get("title", "")), ", ".join(next_status.get("missing", []))]
-			var nl := _wrapped(next_text, 19, UITheme.ACCENT if next_status.get("ok", false) else UITheme.MUTED)
+			var nl := _wrapped(next_text, 19, UITheme.ACCENT_LIP if next_status.get("ok", false) else UITheme.MUTED)
 			bv.add_child(nl)
 			if bool(next_status.get("ok", false)):
 				var promo_btn := _button("Promote to %s  ·  %s/day" % [str(next_role.get("title", "")), Money.format(int(next_role.get("salary_paise_per_day", 0)), currency, rates)], "GoldButton", 74)
@@ -1525,7 +1715,7 @@ func _build_career_tab() -> void:
 							int(sk_def.get("course_gain", 5)),
 							_money(int(sk_def.get("course_cost_paise", 0))),
 							Money.compact_energy(int(sk_def.get("course_energy_milli", 0))),
-						], "SecondaryButton", 68)
+						], "StudyButton", 68)
 						q_btn.add_theme_font_size_override("font_size", 19)
 						q_btn.pressed.connect(func(): _after_result(game.train_skill(str(sk_id)), "success"))
 						bv.add_child(q_btn)
@@ -1580,33 +1770,76 @@ func _build_career_tab() -> void:
 	upgrade_roles.sort_custom(func(a, b): return int(a.get("salary_paise_per_day", 0)) > int(b.get("salary_paise_per_day", 0)))
 
 	if not upgrade_roles.is_empty():
-		var ready_card := _accent_card(UITheme.ACCENT, Color("#152023"))
+		var ready_card := _accent_card(UITheme.ACCENT, Color("#F0FDF4"))
 		var ready_v := _vbox(12)
 		ready_card.add_child(ready_v)
-		ready_v.add_child(_label("HIGHER-PAYING ROLES UNLOCKED" if current_salary > 0 else "START YOUR FIRST JOB", "Overline"))
+		var r_over := _label("HIGHER-PAYING ROLES UNLOCKED" if current_salary > 0 else "START YOUR FIRST JOB", "Overline")
+		r_over.add_theme_color_override("font_color", UITheme.ACCENT_LIP)
+		ready_v.add_child(r_over)
 		for i in mini(2, upgrade_roles.size()):
 			if i > 0:
 				ready_v.add_child(_hdivider())
 			ready_v.add_child(_career_row(upgrade_roles[i], run, currency, rates))
 		_content.add_child(ready_card)
 
-	# CAREER TRACKS — Visual illustrated track headers + promotion steps
+	# CAREER TRACKS — Clean pastel header band if matching current job hero (NO duplicated art!)
 	_content.add_child(_section_header("Career Tracks", "Eighteen roles across six industries."))
+	var cur_path_id := str(job.get("path_id", ""))
+	var track_pastels := {
+		"technology": [UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP, "laptop"],
+		"business": [UITheme.GOLD_TINT, UITheme.GOLD, UITheme.GOLD_LIP, "briefcase"],
+		"finance": [UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP, "chart"],
+		"creative": [UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP, "spark"],
+		"service": [UITheme.CORAL_TINT, UITheme.CORAL, UITheme.CORAL_LIP, "coffee"],
+		"entrepreneurship": [UITheme.GOLD_TINT, UITheme.GOLD, UITheme.GOLD_LIP, "home"],
+	}
 	for path_name in content.career_path_order:
 		var roles: Array = content.career_paths[path_name]
 		var path_id := str(roles[0].get("path_id", ""))
 		var track_card := _card("ArtCard")
 		var tv := _vbox(0)
 		track_card.add_child(tv)
-		tv.add_child(_scene_banner(_career_art_for_path(path_id), 156, "Career Track", str(path_name), "", "%d roles" % roles.size(), 28.0, 0.0))
+		if path_id == cur_path_id and not cur_path_id.is_empty():
+			# Pastel header band instead of duplicating the exact same hero image right below!
+			var tp: Array = track_pastels.get(path_id, [UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP, "briefcase"])
+			var band := PanelContainer.new()
+			var bsb := StyleBoxFlat.new()
+			bsb.bg_color = tp[0]
+			bsb.border_color = tp[1]
+			bsb.border_width_bottom = 3
+			bsb.corner_radius_top_left = 22
+			bsb.corner_radius_top_right = 22
+			bsb.content_margin_left = 20
+			bsb.content_margin_right = 20
+			bsb.content_margin_top = 16
+			bsb.content_margin_bottom = 16
+			band.add_theme_stylebox_override("panel", bsb)
+			var brow := HBoxContainer.new()
+			brow.add_theme_constant_override("separation", 12)
+			band.add_child(brow)
+			brow.add_child(_tinted_medallion(str(tp[3]), tp[1], 44))
+			var bcol := _vbox(2)
+			bcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bcol.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			brow.add_child(bcol)
+			var bover := _label("YOUR CURRENT TRACK", "Overline")
+			bover.add_theme_color_override("font_color", tp[2])
+			bcol.add_child(bover)
+			var btitle := _label(str(path_name), "H2")
+			btitle.add_theme_font_size_override("font_size", 32)
+			bcol.add_child(btitle)
+			var bbadge := _pill_badge("%d roles" % roles.size(), tp[1])
+			bbadge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			brow.add_child(bbadge)
+			tv.add_child(band)
+		else:
+			tv.add_child(_scene_banner(_career_art_for_path(path_id), 156, "Career Track", str(path_name), "", "%d roles" % roles.size(), 24.0, 0.0))
 		var tm := _plinth_margin()
 		tv.add_child(tm)
 		var rv := _vbox(12)
 		tm.add_child(rv)
 		for i in roles.size():
-			if i > 0:
-				rv.add_child(_hdivider())
-			rv.add_child(_career_row(roles[i], run, currency, rates))
+			rv.add_child(_career_row(roles[i], run, currency, rates, i + 1))
 		_content.add_child(track_card)
 
 
@@ -1620,14 +1853,14 @@ func _career_ladder_strip(roles: Array, current_id: String) -> Control:
 		var is_cur := rid == current_id
 		var pill := PanelContainer.new()
 		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var bg := Color(0.95, 0.72, 0.34, 0.18) if is_cur else (Color(0.37, 0.84, 0.66, 0.12) if passed else Color(1, 1, 1, 0.04))
-		var bd := UITheme.GOLD if is_cur else (Color(0.37, 0.84, 0.66, 0.3) if passed else Color(1, 1, 1, 0.06))
+		var bg := UITheme.GOLD_TINT if is_cur else (UITheme.ACCENT_TINT if passed else UITheme.PANEL_2)
+		var bd := UITheme.GOLD if is_cur else (UITheme.ACCENT if passed else UITheme.BORDER)
 		pill.add_theme_stylebox_override("panel", UITheme._pill(bg, bd, 14, 8, 8))
 		var lbl := _label(str(r.get("title", "")), "Tiny")
 		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_size_override("font_size", 16)
-		lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if is_cur else (UITheme.ACCENT if passed else UITheme.DIM))
+		lbl.add_theme_color_override("font_color", UITheme.GOLD_LIP if is_cur else (UITheme.ACCENT_LIP if passed else UITheme.DIM))
 		pill.add_child(lbl)
 		row.add_child(pill)
 		if is_cur:
@@ -1670,10 +1903,10 @@ func _skill_row(skill: Dictionary, run: Dictionary, _currency: String, _rates: D
 	slvl.add_theme_color_override("font_color", UITheme.IVORY)
 	top.add_child(slvl)
 
-	left.add_child(_colored_bar(level, 100, UITheme.ACCENT, 8))
+	left.add_child(_colored_bar(level, 100, UITheme.BLUE, 12))
 	left.add_child(_label("%s  ·  %s EN  ·  +%d" % [_money(int(skill.get("course_cost_paise", 0))), Money.compact_energy(int(skill.get("course_energy_milli", 0))), int(skill.get("course_gain", 5))], "Tiny"))
 
-	var train := _button("Study", "SecondaryButton", 68)
+	var train := _button("Study", "StudyButton", 68)
 	train.custom_minimum_size = Vector2(124, 68)
 	train.size_flags_horizontal = Control.SIZE_SHRINK_END
 	train.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1684,51 +1917,95 @@ func _skill_row(skill: Dictionary, run: Dictionary, _currency: String, _rates: D
 	return h
 
 
-func _career_row(role: Dictionary, run: Dictionary, currency: String, rates: Dictionary) -> Control:
+func _career_row(role: Dictionary, run: Dictionary, currency: String, rates: Dictionary, tier_num: int = 0) -> Control:
+	## Chunky rounded tier rung card (kills flat HR divider table!)
 	var job_id := str(role.get("id", ""))
 	var status: Dictionary = game.simulation.requirements_for_job(job_id)
+	var eligible := bool(status.get("ok", false))
 	var current := str(run.get("career", {}).get("job_id", "")) == job_id
+
+	var rung := PanelContainer.new()
+	rung.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rung_bg := UITheme.PANEL_WARM if current else (Color("#F0FDF4") if eligible else UITheme.PANEL_2)
+	var rung_bd := UITheme.GOLD if current else (UITheme.ACCENT if eligible else UITheme.BORDER)
+	rung.add_theme_stylebox_override("panel", UITheme._surface(rung_bg, rung_bd, 18, 14, 0, 2))
 
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
+	rung.add_child(h)
+
+	if tier_num > 0:
+		var badge := PanelContainer.new()
+		badge.custom_minimum_size = Vector2(56, 56)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var b_bg := UITheme.GOLD if current else (UITheme.ACCENT if eligible else UITheme.BG_2)
+		var b_bd := UITheme.GOLD_LIP if current else (UITheme.ACCENT_LIP if eligible else UITheme.BORDER_LIP)
+		badge.add_theme_stylebox_override("panel", UITheme._surface(b_bg, b_bd, 28, 0, 0, 2))
+		var b_text := ("Lv %d\n★" % tier_num) if current else (("Lv %d" % tier_num) if eligible else ("Lv %d\n🔒" % tier_num))
+		var blbl := _label(b_text, "H3")
+		blbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		blbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		blbl.add_theme_font_size_override("font_size", 14)
+		blbl.add_theme_color_override("font_color", UITheme.ACCENT_DARK if current else (UITheme.ON_COLOR if eligible else UITheme.MUTED))
+		badge.add_child(blbl)
+		h.add_child(badge)
+
 	var left := _vbox(3)
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(left)
 
-	var tline := HBoxContainer.new()
-	tline.add_theme_constant_override("separation", 8)
-	left.add_child(tline)
 	var title := _label(str(role.get("title", job_id)), "SerifSmall")
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if current else UITheme.TEXT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tline.add_child(title)
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", UITheme.GOLD_LIP if current else UITheme.TEXT)
+	left.add_child(title)
 
-	left.add_child(_label("%s / day  ·  %s EN" % [Money.format(int(role.get("salary_paise_per_day", 0)), currency, rates), Money.compact_energy(int(role.get("energy_cost_milli", 0)))], "MonoSmall"))
-	var req_text := "Current role" if current else ("Eligible to apply" if status.get("ok", false) else "Needs: " + ", ".join(status.get("missing", [])))
-	left.add_child(_wrapped(req_text, 18, UITheme.ACCENT if (current or status.get("ok", false)) else UITheme.DIM))
+	var sal_lbl := _label("%s/day  ·  %s EN" % [Money.format(int(role.get("salary_paise_per_day", 0)), currency, rates), Money.compact_energy(int(role.get("energy_cost_milli", 0)))], "MonoSmall")
+	sal_lbl.add_theme_font_size_override("font_size", 18)
+	sal_lbl.add_theme_color_override("font_color", UITheme.TEXT if (current or eligible) else UITheme.MUTED)
+	left.add_child(sal_lbl)
+
+	var req_text := "Current role" if current else ("Eligible to apply" if eligible else "Needs: " + ", ".join(status.get("missing", [])))
+	left.add_child(_wrapped(req_text, 17, UITheme.ACCENT_LIP if (current or eligible) else UITheme.MUTED))
 
 	var cur_job: Dictionary = game.simulation.current_job()
 	var cur_sal := int(cur_job.get("salary_paise_per_day", 0)) if not cur_job.is_empty() else 0
 	var is_demotion := not current and cur_sal > 0 and int(role.get("salary_paise_per_day", 0)) < cur_sal
-	var btn: Button
 	if current:
-		btn = _button("Active", "GhostButton", 66)
-		btn.disabled = true
-	elif is_demotion:
-		btn = _button("Switch", "GhostButton", 66)
-		btn.disabled = not bool(status.get("ok", false))
-		btn.pressed.connect(func(): _after_result(game.take_job(job_id), "success"))
+		var act_pill := PanelContainer.new()
+		act_pill.custom_minimum_size = Vector2(118, 56)
+		act_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+		act_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		act_pill.add_theme_stylebox_override("panel", UITheme._pill(UITheme.ACCENT_TINT, UITheme.ACCENT, 18, 12, 8))
+		var albl := _label("✓ Active", "H3")
+		albl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		albl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		albl.add_theme_font_size_override("font_size", 19)
+		albl.add_theme_color_override("font_color", UITheme.ACCENT_LIP)
+		act_pill.add_child(albl)
+		h.add_child(act_pill)
+	elif not eligible:
+		var lock_pill := PanelContainer.new()
+		lock_pill.custom_minimum_size = Vector2(118, 56)
+		lock_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+		lock_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lock_pill.add_theme_stylebox_override("panel", UITheme._pill(UITheme.BG_2, UITheme.BORDER_LIP, 18, 12, 8))
+		var llbl := _label("🔒 Locked", "H3")
+		llbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		llbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		llbl.add_theme_font_size_override("font_size", 18)
+		llbl.add_theme_color_override("font_color", UITheme.MUTED)
+		lock_pill.add_child(llbl)
+		h.add_child(lock_pill)
 	else:
-		btn = _button("Apply", "PrimaryButton" if bool(status.get("ok", false)) else "SecondaryButton", 66)
-		btn.disabled = not bool(status.get("ok", false))
+		var btn := _button("Switch" if is_demotion else "Apply", "SecondaryButton" if is_demotion else "WorkButton", 58)
 		btn.pressed.connect(func(): _after_result(game.take_job(job_id), "success"))
-	btn.custom_minimum_size = Vector2(126, 66)
-	btn.size_flags_horizontal = Control.SIZE_SHRINK_END
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.add_theme_font_size_override("font_size", 20)
-	h.add_child(btn)
-	return h
+		btn.custom_minimum_size = Vector2(118, 58)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.add_theme_font_size_override("font_size", 20)
+		h.add_child(btn)
+	return rung
 
 
 # ---------------------------------------------------------------------------
@@ -1789,8 +2066,8 @@ func _build_business_tab() -> void:
 	money_row.add_child(pbox)
 	pbox.add_child(_label("DAILY PASSIVE", "Overline"))
 	var pval := _label(Money.format(game.economy.passive_per_day(state), currency, rates) + "/day", "Mono")
-	pval.add_theme_font_size_override("font_size", 28)
-	pval.add_theme_color_override("font_color", UITheme.ACCENT)
+	pval.add_theme_font_size_override("font_size", 26)
+	pval.add_theme_color_override("font_color", UITheme.ACCENT_LIP)
 	pbox.add_child(pval)
 	_crest_passive_label = pval
 
@@ -1799,12 +2076,12 @@ func _build_business_tab() -> void:
 	money_row.add_child(vbox_vault)
 	vbox_vault.add_child(_label("IN VAULT", "Overline"))
 	var pv := _label(Money.format(pending, currency, rates), "H2")
-	pv.add_theme_font_size_override("font_size", 38)
-	pv.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+	pv.add_theme_font_size_override("font_size", 34)
+	pv.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	vbox_vault.add_child(pv)
 	_crest_vault_label = pv
 
-	var collect := _button("Collect", "GoldButton", 78)
+	var collect := _button("Collect", "WorkButton", 78)
 	collect.custom_minimum_size = Vector2(168, 78)
 	collect.size_flags_horizontal = Control.SIZE_SHRINK_END
 	collect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1860,7 +2137,7 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 		net = game.economy.business_net_for(biz, projected)
 
 	var panel := PanelContainer.new()
-	var card_sb := UITheme._surface(UITheme.PANEL, UITheme.HAIRLINE_GOLD if owned else UITheme.HAIRLINE, 28, 0, 20, 1)
+	var card_sb := UITheme.toy_card(UITheme.PANEL, UITheme.GOLD if owned else UITheme.BORDER, UITheme.GOLD_PRESS if owned else UITheme.BORDER_LIP, 26, 0, 12)
 	panel.add_theme_stylebox_override("panel", card_sb)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.clip_contents = true
@@ -1880,15 +2157,15 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	art.clip_contents = true
 	layout.add_child(art)
 
-	var image := _rounded_texture(_art(_plot_art_path(biz_id, display_tier)), 28.0, 0.0)
+	var image := _rounded_texture(_art(_plot_art_path(biz_id, display_tier)), 26.0, 0.0)
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	image.modulate = Color.WHITE if owned else Color(0.70, 0.68, 0.78, 0.92)
+	image.modulate = Color.WHITE if owned else Color(0.86, 0.84, 0.88, 0.96)
 	art.add_child(image)
 
-	# Whisper-light bottom dissolve into the exact card plinth color (#1C1927) — NO harsh divider line!
+	# Warm sunlit cream (#FFFDF8) bottom dissolve into the crisp ivory card plinth!
 	var dissolve := TextureRect.new()
 	dissolve.texture = _gradient_texture(
-		[Color(0.11, 0.098, 0.153, 0.0), Color(0.11, 0.098, 0.153, 0.0), Color(0.11, 0.098, 0.153, 0.68), UITheme.PANEL],
+		[Color(1.0, 0.992, 0.973, 0.0), Color(1.0, 0.992, 0.973, 0.0), Color(1.0, 0.992, 0.973, 0.72), UITheme.PANEL],
 		[0.0, 0.68, 0.88, 1.0]
 	)
 	dissolve.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1897,7 +2174,7 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	dissolve.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	art.add_child(dissolve)
 
-	# Subtle top-right floating stage pill in the quiet twilight sky (never touches the building!)
+	# Crisp sunlit floating stage pill in top-right sky
 	var badge_pad := MarginContainer.new()
 	badge_pad.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	badge_pad.add_theme_constant_override("margin_left", 18)
@@ -1912,20 +2189,20 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	badge_pad.add_child(badge_row)
 
 	var stage_pill := PanelContainer.new()
-	stage_pill.add_theme_stylebox_override("panel", UITheme._pill(Color(0.08, 0.07, 0.12, 0.80), UITheme.HAIRLINE_GOLD if owned else UITheme.HAIRLINE, 18, 14, 7))
+	stage_pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.PANEL, UITheme.GOLD if owned else UITheme.BORDER_LIP, 18, 14, 6, 3))
 	var sp_row := HBoxContainer.new()
 	sp_row.add_theme_constant_override("separation", 8)
 	stage_pill.add_child(sp_row)
 	if owned:
 		var lv_lbl := _label("LV %d" % display_tier, "MonoSmall")
 		lv_lbl.add_theme_font_size_override("font_size", 18)
-		lv_lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+		lv_lbl.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 		sp_row.add_child(lv_lbl)
 		sp_row.add_child(_growth_pips(display_tier, 5))
 	else:
 		var avail_lbl := _label("FOR SALE  ·  " + Money.format(int(biz.get("cost_paise", 0)), currency, rates), "MonoSmall")
 		avail_lbl.add_theme_font_size_override("font_size", 18)
-		avail_lbl.add_theme_color_override("font_color", UITheme.IVORY)
+		avail_lbl.add_theme_color_override("font_color", UITheme.TEXT)
 		sp_row.add_child(avail_lbl)
 	badge_row.add_child(stage_pill)
 
@@ -1983,13 +2260,13 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	foot_row.add_child(money_col)
 
 	var net_label := _label(("+" if owned else "~") + Money.format(net, currency, rates), "H2")
-	net_label.add_theme_font_size_override("font_size", 38)
-	net_label.add_theme_color_override("font_color", UITheme.ACCENT if owned else UITheme.IVORY)
+	net_label.add_theme_font_size_override("font_size", 36)
+	net_label.add_theme_color_override("font_color", UITheme.ACCENT_LIP if owned else UITheme.TEXT)
 	money_col.add_child(net_label)
 
 	var per_lbl := _label("net profit / day" if owned else "projected daily net", "Tiny")
 	per_lbl.add_theme_font_size_override("font_size", 17)
-	per_lbl.add_theme_color_override("font_color", UITheme.DIM)
+	per_lbl.add_theme_color_override("font_color", UITheme.MUTED)
 	money_col.add_child(per_lbl)
 
 	var cta_text := str(BUSINESS_ENTER_VERBS.get(biz_id, "Manage  →")) if owned else "Inspect  →"
@@ -1997,7 +2274,7 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	cta.custom_minimum_size = Vector2(236, 76)
 	cta.size_flags_horizontal = Control.SIZE_SHRINK_END
 	cta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cta.add_theme_font_size_override("font_size", 23)
+	cta.add_theme_font_size_override("font_size", 22)
 	cta.pressed.connect(_show_business_hq.bind(biz_id))
 	foot_row.add_child(cta)
 
@@ -2013,8 +2290,8 @@ func _crew_badge(emp: Dictionary, badge_size: int = 34) -> Control:
 		"spark": color = UITheme.CORAL
 	var badge := PanelContainer.new()
 	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color(color.r * 0.18, color.g * 0.18, color.b * 0.18, 0.92)
-	ring.border_color = Color(color.r, color.g, color.b, 0.75)
+	ring.bg_color = UITheme.PANEL
+	ring.border_color = color
 	ring.set_border_width_all(2)
 	ring.set_corner_radius_all(badge_size / 2)
 	badge.add_theme_stylebox_override("panel", ring)
@@ -2027,7 +2304,7 @@ func _crew_badge(emp: Dictionary, badge_size: int = 34) -> Control:
 	initials = initials.substr(0, 2).to_upper()
 	var label := _label(initials, "Tiny")
 	label.add_theme_font_size_override("font_size", 15 if badge_size <= 36 else 18)
-	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_color", color.darkened(0.35))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_child(label)
@@ -2088,8 +2365,8 @@ func _show_business_hq(biz_id: String) -> void:
 	fin_top.add_child(fv_left)
 	fv_left.add_child(_label("DAILY NET PROFIT" if owned else "PROJECTED NET / DAY", "Overline"))
 	var net_lbl := _label(Money.format(net, currency, rates), "H1")
-	net_lbl.add_theme_font_size_override("font_size", 54)
-	net_lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+	net_lbl.add_theme_font_size_override("font_size", 48)
+	net_lbl.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	fv_left.add_child(net_lbl)
 	if owned:
 		var staff_col := _vbox(4)
@@ -2160,7 +2437,7 @@ func _show_business_hq(biz_id: String) -> void:
 		uv.add_child(up_btn)
 		body.add_child(up_card)
 	else:
-		var max_badge := _accent_card(UITheme.ACCENT, Color("#162624"))
+		var max_badge := _accent_card(UITheme.ACCENT, Color("#F0FDF4"))
 		max_badge.add_child(_label("Landmark Tier  ·  Fully Evolved Headquarters", "Accent"))
 		body.add_child(max_badge)
 
@@ -2235,13 +2512,15 @@ func _build_wealth_tab() -> void:
 	var currency := str(state.meta().get("currency", "INR"))
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
 
-	# 1. NET WORTH STATEMENT (Editorial statement, NO 4-box SaaS KPI grid!)
-	var pos := _accent_card(UITheme.ACCENT, Color("#172025"))
+	# 1. NET WORTH STATEMENT (Warm sunlit pastel emerald card)
+	var pos := _accent_card(UITheme.ACCENT, Color("#F0FDF4"))
 	var pv := _vbox(12)
 	pos.add_child(pv)
-	pv.add_child(_label("TOTAL NET WORTH", "Overline"))
+	var nw_over := _label("TOTAL NET WORTH", "Overline")
+	nw_over.add_theme_color_override("font_color", UITheme.ACCENT_LIP)
+	pv.add_child(nw_over)
 	var nw := _label(Money.format(game.economy.net_worth(state), currency, rates), "H1")
-	nw.add_theme_font_size_override("font_size", 68)
+	nw.add_theme_font_size_override("font_size", 60)
 	nw.add_theme_color_override("font_color", UITheme.TEXT)
 	pv.add_child(nw)
 	pv.add_child(_hdivider())
@@ -2249,13 +2528,13 @@ func _build_wealth_tab() -> void:
 	var ledger_strip := HBoxContainer.new()
 	ledger_strip.add_theme_constant_override("separation", 12)
 	pv.add_child(ledger_strip)
-	ledger_strip.add_child(_metric_column("CASH", Money.format(int(run.get("cash_paise", 0)), currency, rates), UITheme.ACCENT))
+	ledger_strip.add_child(_metric_column("CASH", Money.format(int(run.get("cash_paise", 0)), currency, rates), UITheme.ACCENT_LIP))
 	ledger_strip.add_child(_vdivider())
-	ledger_strip.add_child(_metric_column("SAVINGS", Money.format(int(run.get("savings_paise", 0)), currency, rates), UITheme.BLUE))
+	ledger_strip.add_child(_metric_column("SAVINGS", Money.format(int(run.get("savings_paise", 0)), currency, rates), UITheme.BLUE_LIP))
 	ledger_strip.add_child(_vdivider())
-	ledger_strip.add_child(_metric_column("VAULT", Money.format(game.economy.pending(state), currency, rates), UITheme.GOLD))
+	ledger_strip.add_child(_metric_column("VAULT", Money.format(game.economy.pending(state), currency, rates), UITheme.GOLD_LIP))
 	ledger_strip.add_child(_vdivider())
-	ledger_strip.add_child(_metric_column("DEBT", Money.format(int(run.get("liabilities_paise", 0)), currency, rates), UITheme.CORAL))
+	ledger_strip.add_child(_metric_column("DEBT", Money.format(int(run.get("liabilities_paise", 0)), currency, rates), UITheme.CORAL_LIP))
 	_content.add_child(pos)
 
 	# 2. SAVINGS ACCOUNT (Compact, side-by-side actions)
@@ -2306,7 +2585,7 @@ func _property_card(prop: Dictionary, state: GameState, currency: String, rates:
 	var net := rent - maint
 
 	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", UITheme._surface(UITheme.PANEL, UITheme.HAIRLINE_GOLD if owned else UITheme.HAIRLINE, 28, 0, 18, 1))
+	card.add_theme_stylebox_override("panel", UITheme.toy_card(UITheme.PANEL, UITheme.GOLD if owned else UITheme.BORDER, UITheme.GOLD_PRESS if owned else UITheme.BORDER_LIP, 26, 0, 12))
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.clip_contents = true
 	card.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
@@ -2314,7 +2593,7 @@ func _property_card(prop: Dictionary, state: GameState, currency: String, rates:
 	var outer := _vbox(0)
 	card.add_child(outer)
 
-	# Full-bleed twilight architectural home scene
+	# Full-bleed architectural home scene
 	var art_h := 272
 	var art := Control.new()
 	art.custom_minimum_size = Vector2(0, art_h)
@@ -2322,13 +2601,13 @@ func _property_card(prop: Dictionary, state: GameState, currency: String, rates:
 	art.clip_contents = true
 	outer.add_child(art)
 
-	var img := _rounded_texture(_art(str(PROPERTY_ART.get(prop_id, HERO_ART))), 28.0, 0.0)
+	var img := _rounded_texture(_art(str(PROPERTY_ART.get(prop_id, HERO_ART))), 26.0, 0.0)
 	img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.add_child(img)
 
 	var dissolve := TextureRect.new()
 	dissolve.texture = _gradient_texture(
-		[Color(0.11, 0.098, 0.153, 0.0), Color(0.11, 0.098, 0.153, 0.05), Color(0.11, 0.098, 0.153, 0.72), UITheme.PANEL],
+		[Color(1.0, 0.992, 0.973, 0.0), Color(1.0, 0.992, 0.973, 0.05), Color(1.0, 0.992, 0.973, 0.72), UITheme.PANEL],
 		[0.0, 0.56, 0.85, 1.0]
 	)
 	dissolve.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2347,7 +2626,7 @@ func _property_card(prop: Dictionary, state: GameState, currency: String, rates:
 	var prow := HBoxContainer.new()
 	prow.alignment = BoxContainer.ALIGNMENT_END
 	pad.add_child(prow)
-	prow.add_child(_pill_badge("Owned Residence" if owned else Money.format(price, currency, rates), UITheme.ACCENT if owned else UITheme.GOLD_BRIGHT))
+	prow.add_child(_pill_badge("Owned Residence" if owned else Money.format(price, currency, rates), UITheme.ACCENT if owned else UITheme.GOLD, true))
 
 	# Clean editorial real-estate plinth
 	var pm := _plinth_margin()
@@ -2436,15 +2715,16 @@ func _build_relationships_tab() -> void:
 	hero.clip_contents = true
 	outer.add_child(hero)
 
-	var bg := _rounded_texture(_art(str(EVENT_ART["unexpected_opportunity"])), 28.0, 0.0)
+	var bg := _rounded_texture(_art(str(EVENT_ART["unexpected_opportunity"])), 24.0, 0.0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.modulate = Color(0.68, 0.60, 0.72, 1.0)
+	bg.modulate = Color(1.0, 0.96, 0.90, 0.85)
 	hero.add_child(bg)
 
+	# Warm sunset readability scrim ONLY over the photo banner so white text pops cleanly
 	var grad := TextureRect.new()
 	grad.texture = _gradient_texture(
-		[Color(0.11, 0.098, 0.153, 0.35), Color(0.11, 0.098, 0.153, 0.65), UITheme.PANEL],
-		[0.0, 0.62, 1.0]
+		[Color(0.22, 0.14, 0.24, 0.20), Color(0.18, 0.11, 0.22, 0.48), Color(0.16, 0.10, 0.22, 0.72)],
+		[0.0, 0.60, 1.0]
 	)
 	grad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	grad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -2465,7 +2745,7 @@ func _build_relationships_tab() -> void:
 	hrow.add_theme_constant_override("separation", 20)
 	hpad.add_child(hrow)
 
-	hrow.add_child(_portrait_circle(_avatar_for(partner_name), 168))
+	hrow.add_child(_portrait_circle(_avatar_for(partner_name), 156, true))
 
 	var info := _vbox(6)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2474,14 +2754,15 @@ func _build_relationships_tab() -> void:
 
 	var badge_wrap := HBoxContainer.new()
 	info.add_child(badge_wrap)
-	badge_wrap.add_child(_pill_badge(str(stage_names[stage]), UITheme.CORAL if stage >= 2 else UITheme.GOLD))
+	badge_wrap.add_child(_pill_badge(str(stage_names[stage]), UITheme.CORAL if stage >= 2 else UITheme.GOLD, true))
 
 	var pname := _label(partner_name, "H1")
-	pname.add_theme_font_size_override("font_size", 62)
+	pname.add_theme_font_size_override("font_size", 56)
+	pname.add_theme_color_override("font_color", UITheme.ON_COLOR)
 	info.add_child(pname)
 
 	var compat_lbl := _label("Compatibility %d / 100" % compat, "Muted")
-	compat_lbl.add_theme_color_override("font_color", UITheme.IVORY)
+	compat_lbl.add_theme_color_override("font_color", Color("#FFFBEB"))
 	info.add_child(compat_lbl)
 
 	# Body: Affection & Trust Meters + Warm Narrative Moment Actions
@@ -2502,7 +2783,9 @@ func _build_relationships_tab() -> void:
 
 	v.add_child(_hdivider())
 
-	# Human Moment Cards (showing evocative story copy instead of robotic CRM buttons!)
+	# Human Moment Cards (lock Make It Official until threshold is met!)
+	var commit_threshold := int(thresholds[mini(stage, thresholds.size() - 1)]) if stage < 3 else 100
+	var commit_met := stage < 3 and affection >= commit_threshold and trust >= commit_threshold
 	for action in content.relationship.get("actions", []):
 		if str(action.get("id", "")) == "meet":
 			continue
@@ -2515,17 +2798,39 @@ func _build_relationships_tab() -> void:
 		var subtitle := str(action.get("description", ""))
 		var cost_tag := " · ".join(cost_parts)
 		var can_afford := game.economy.cash(game.state) >= int(action.get("cost_paise", 0)) and int(game.state.run().get("energy_milli", 0)) >= int(action.get("energy_milli", 0))
-		if action_id == "commit" and stage >= 3:
-			can_afford = false
-		var is_commit := action_id == "commit" and can_afford
-		var btn := _rich_button(str(action.get("title", action_id)), subtitle, "PrimaryButton" if is_commit else "ChoiceButton", 96, is_commit, cost_tag)
+		var is_commit_ready := false
+		var btn_var := "ChoiceButton"
+		if action_id == "commit":
+			if stage >= 3:
+				can_afford = false
+				cost_tag = "✓ Partner"
+				btn_var = "GhostButton"
+			elif not commit_met:
+				can_afford = false
+				cost_tag = "🔒 Needs %d/%d" % [commit_threshold, commit_threshold]
+				btn_var = "GhostButton"
+			elif can_afford:
+				is_commit_ready = true
+				btn_var = "PrimaryButton"
+		var btn := _rich_button(str(action.get("title", action_id)), subtitle, btn_var, 96, is_commit_ready, cost_tag)
 		btn.disabled = not can_afford
 		btn.pressed.connect(func(): _after_result(game.relationship_action(action_id), "success"))
 		v.add_child(btn)
 
 	v.add_child(_hdivider())
-	var breakup_btn := _button("Break Up with %s" % partner_name, "DangerButton", 68)
-	breakup_btn.add_theme_font_size_override("font_size", 20)
+	var breakup_btn := Button.new()
+	breakup_btn.text = "Break Up with %s" % partner_name
+	breakup_btn.theme_type_variation = "GhostButton"
+	breakup_btn.custom_minimum_size = Vector2(0, 50)
+	breakup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	breakup_btn.focus_mode = Control.FOCUS_ALL
+	breakup_btn.add_theme_font_size_override("font_size", 18)
+	breakup_btn.add_theme_color_override("font_color", UITheme.CORAL_LIP)
+	breakup_btn.add_theme_color_override("font_hover_color", UITheme.CORAL)
+	breakup_btn.add_theme_stylebox_override("normal", UITheme._surface(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 14, 10, 0, 0))
+	breakup_btn.add_theme_stylebox_override("hover", UITheme._surface(UITheme.CORAL_TINT, Color(0, 0, 0, 0), 14, 10, 0, 0))
+	breakup_btn.add_theme_stylebox_override("pressed", UITheme._surface(UITheme.CORAL_TINT, Color(0, 0, 0, 0), 14, 10, 0, 0))
+	_wire_click(breakup_btn)
 	breakup_btn.pressed.connect(func():
 		_confirm(
 			"End Relationship?",
@@ -2557,24 +2862,24 @@ func _relationship_journey(stage: int) -> Control:
 		var met := stage >= i
 		var node_card := PanelContainer.new()
 		node_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var bg := Color(0.37, 0.84, 0.66, 0.14) if met else Color(1, 1, 1, 0.04)
-		var bd := Color(0.37, 0.84, 0.66, 0.45) if met else UITheme.HAIRLINE
+		var bg := UITheme.ACCENT_TINT if met else UITheme.PANEL_2
+		var bd := UITheme.ACCENT if met else UITheme.BORDER
 		node_card.add_theme_stylebox_override("panel", UITheme._pill(bg, bd, 18, 12, 14))
 		var nv := _vbox(2)
 		node_card.add_child(nv)
 		var icon_lbl := _label("✓" if met else "○", "Mono")
 		icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon_lbl.add_theme_color_override("font_color", UITheme.ACCENT if met else UITheme.DIM)
+		icon_lbl.add_theme_color_override("font_color", UITheme.ACCENT_LIP if met else UITheme.DIM)
 		nv.add_child(icon_lbl)
 		var title := _label(str(names[i]), "SerifSmall")
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		title.add_theme_font_size_override("font_size", 26)
+		title.add_theme_font_size_override("font_size", 24)
 		title.add_theme_color_override("font_color", UITheme.TEXT if met else UITheme.MUTED)
 		nv.add_child(title)
 		var sub := _label("Reached" if met else "%d / %d" % [int(thresholds[i - 1]), int(thresholds[i - 1])], "Tiny")
 		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub.add_theme_font_size_override("font_size", 16)
-		sub.add_theme_color_override("font_color", UITheme.ACCENT if met else UITheme.DIM)
+		sub.add_theme_color_override("font_color", UITheme.ACCENT_LIP if met else UITheme.DIM)
 		nv.add_child(sub)
 		row.add_child(node_card)
 	return card
@@ -2700,7 +3005,7 @@ func _show_creation(overwrite_warning: bool) -> void:
 	sel_box.add_child(_creation_selected_label)
 	_creation_selected_cash = _label("", "MonoSmall")
 	_creation_selected_cash.add_theme_font_size_override("font_size", 21)
-	_creation_selected_cash.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+	_creation_selected_cash.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	sel_box.add_child(_creation_selected_cash)
 	_creation_begin = _button("Begin Life", "PrimaryButton", 86)
 	_creation_begin.custom_minimum_size = Vector2(216, 86)
@@ -2848,10 +3153,11 @@ func _show_achievements_modal() -> void:
 		var earned := unlocked.has(ach_id)
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var sb := UITheme._surface(
-			Color("#231E26") if earned else Color(0.10, 0.09, 0.14, 0.72),
-			UITheme.HAIRLINE_GOLD if earned else UITheme.HAIRLINE,
-			20, 14, 6 if earned else 0, 1
+		var sb := UITheme.toy_card(
+			UITheme.PANEL_WARM if earned else UITheme.PANEL_2,
+			UITheme.GOLD if earned else UITheme.BORDER,
+			UITheme.GOLD_PRESS if earned else UITheme.BORDER_LIP,
+			20, 14, 6 if earned else 0
 		)
 		panel.add_theme_stylebox_override("panel", sb)
 		var v := _vbox(6)
@@ -2943,22 +3249,22 @@ func _show_ledger_modal() -> void:
 
 
 func _show_tutorial() -> void:
-	## PLAYABLE 3-CLICK DAY-1 STORY INTRO (Replaces boring wall-of-text tutorial!)
+	## PLAYABLE 3-CLICK DAY-1 STORY INTRO (Warm morning workspace, fun copy, zero void!)
 	if _modal_open:
 		return
 	_modal_kind = "tutorial"
-	var body := _modal_shell("Day 1 · Age 18", "Your first decision sets the tone.", 820, false)
-	body.add_child(_clipped_scene_banner(HERO_ART, 210, "Chapter One", "Your story begins.", "", "Age 18", 20))
-	body.add_child(_wrapped("Morning light hits your desk. Your phone buzzes with two early offers — or you can carve your own path. What's your first move?", 21, UITheme.IVORY))
+	var body := _modal_shell("Day 1 · Age 18", "Your first decision sets the tone.", 635, false)
+	body.add_child(_clipped_scene_banner("res://assets/business_plots/business_agency_l1.webp", 196, "Chapter One", "Your story begins.", "", "Age 18", 20))
+	body.add_child(_wrapped("Morning light hits your desk. Your phone buzzes with two early offers — or you can carve your own path. What's your first move?", 20, UITheme.TEXT))
 
 	var choices := [
-		["barista", "Take the Barista Job", "Steady daily pay (+₹700/day) and +2 Discipline right away.", "Job · ₹700/d"],
-		["gig", "Grab the Freelance Gig", "Fast cash (+₹1,500 now) and +2 Charisma. Costs 15 Energy.", "+₹1,500"],
-		["plan", "Study & Map Your Path", "Boost +4 Intelligence, +3 Creativity, and +2 Reputation.", "+9 Stats"],
+		["barista", "Take the Barista Job", "Free espresso, steady daily pay, and early-morning hustle.", "₹700/day"],
+		["gig", "Grab the Freelance Gig", "Pull a fast sprint for a picky client and pocket instant cash.", "+₹1,500"],
+		["plan", "Study & Map Your Path", "Sharpen your mind and plot a bold career jumpstart.", "Head Start"],
 	]
 	for ch in choices:
 		var cid := str(ch[0])
-		var btn := _rich_button(str(ch[1]), str(ch[2]), "ChoiceButton", 96, false, str(ch[3]))
+		var btn := _rich_button(str(ch[1]), str(ch[2]), "ChoiceButton", 90, false, str(ch[3]))
 		btn.pressed.connect(func():
 			var res: Dictionary = game.resolve_intro_choice(cid)
 			_close_modal()
@@ -3068,8 +3374,8 @@ func _show_offline(payload: Dictionary) -> void:
 
 	var pending_paise := int(payload.get("pending_paise", 0))
 	var large := _label("+" + Money.format(pending_paise, currency, rates), "H1")
-	large.add_theme_font_size_override("font_size", 74)
-	large.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+	large.add_theme_font_size_override("font_size", 66)
+	large.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	body.add_child(large)
 	body.add_child(_label("Ready to collect from your empire vault", "Muted"))
 
@@ -3130,7 +3436,7 @@ func _open_settings() -> void:
 	var body := _modal_shell("Settings", "Offline-first & saved locally on your device.", 820)
 
 	# Clear Auto-Save reassurance card
-	var autosave_card := _accent_card(UITheme.ACCENT, Color("#152023"))
+	var autosave_card := _accent_card(UITheme.ACCENT, Color("#F0FDF4"))
 	var av := _vbox(4)
 	autosave_card.add_child(av)
 	var ahead := HBoxContainer.new()
@@ -3286,7 +3592,7 @@ func _modal_shell(title_text: String, subtitle: String = "", content_height: int
 	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.025, 0.05, 0.82)
+	dim.color = Color(0.12, 0.10, 0.18, 0.54)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_overlay_layer.add_child(dim)
@@ -3490,7 +3796,7 @@ func _gradient_texture(colors: Array, offsets: Array) -> GradientTexture2D:
 	return tex
 
 
-func _scene_banner(path: String, height: int, overline: String = "", title: String = "", detail: String = "", badge: String = "", radius_top: float = 28.0, radius_bottom: float = 0.0) -> Control:
+func _scene_banner(path: String, height: int, overline: String = "", title: String = "", detail: String = "", badge: String = "", radius_top: float = 24.0, radius_bottom: float = 0.0) -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(0, height)
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3502,10 +3808,11 @@ func _scene_banner(path: String, height: int, overline: String = "", title: Stri
 		image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		holder.add_child(image)
 
+	# Soft dark readability scrim ONLY over photo/illustration banners where white text sits on artwork
 	var grad := TextureRect.new()
 	grad.texture = _gradient_texture(
-		[Color(0.08, 0.07, 0.12, 0.05), Color(0.11, 0.098, 0.153, 0.35), Color(0.11, 0.098, 0.153, 0.88), UITheme.PANEL],
-		[0.0, 0.48, 0.84, 1.0]
+		[Color(0.08, 0.06, 0.14, 0.08), Color(0.08, 0.06, 0.14, 0.34), Color(0.08, 0.06, 0.14, 0.82)],
+		[0.0, 0.48, 1.0]
 	)
 	grad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	grad.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -3524,7 +3831,7 @@ func _scene_banner(path: String, height: int, overline: String = "", title: Stri
 		brow.alignment = BoxContainer.ALIGNMENT_END
 		brow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bm.add_child(brow)
-		brow.add_child(_pill_badge(badge, UITheme.GOLD_BRIGHT))
+		brow.add_child(_pill_badge(badge, UITheme.GOLD, true))
 
 	if not title.is_empty() or not overline.is_empty() or not detail.is_empty():
 		var margin := MarginContainer.new()
@@ -3541,26 +3848,32 @@ func _scene_banner(path: String, height: int, overline: String = "", title: Stri
 		margin.add_child(v)
 		if not overline.is_empty():
 			var over := _label(overline.to_upper(), "Overline")
+			over.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
 			v.add_child(over)
 		if not title.is_empty():
 			var heading := _label(title, "H2")
-			heading.add_theme_font_size_override("font_size", 48)
+			heading.add_theme_font_size_override("font_size", 42)
+			heading.add_theme_color_override("font_color", UITheme.ON_COLOR)
 			heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			v.add_child(heading)
 		if not detail.is_empty():
-			v.add_child(_wrapped(detail, 20, UITheme.IVORY))
+			v.add_child(_wrapped(detail, 20, Color("#FFFBEB")))
 		_set_mouse_ignore_recursive(v)
 	return holder
 
 
-func _portrait_circle(path: String, diameter: int) -> Control:
+func _portrait_circle(path: String, diameter: int, sticker_border: bool = false) -> Control:
 	var frame := PanelContainer.new()
 	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color("#1B1726")
-	ring.border_color = UITheme.HAIRLINE_GOLD
-	ring.set_border_width_all(2)
+	ring.bg_color = UITheme.PANEL
+	ring.border_color = UITheme.PANEL if sticker_border else UITheme.GOLD
+	ring.set_border_width_all(4 if sticker_border else 3)
 	ring.set_corner_radius_all(diameter / 2)
 	ring.set_content_margin_all(4)
+	ring.shadow_color = UITheme.SHADOW_WARM
+	ring.shadow_size = 8
+	ring.shadow_offset = Vector2(0, 3)
+	ring.anti_aliasing = true
 	frame.add_theme_stylebox_override("panel", ring)
 	frame.custom_minimum_size = Vector2(diameter, diameter)
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3645,12 +3958,14 @@ func _tinted_medallion(icon_name: String, color: Color, med_size: int = 42) -> C
 	return p
 
 
-func _pill_badge(text: String, color: Color) -> PanelContainer:
+func _pill_badge(text: String, color: Color, on_art: bool = false) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UITheme._pill(Color(0.08, 0.07, 0.12, 0.82), Color(color.r, color.g, color.b, 0.45), 16, 13, 6))
+	var bg := UITheme.PANEL if on_art else color.lightened(0.84)
+	var sb := UITheme.toy_pill(bg, color, 16, 13, 6, 3) if on_art else UITheme._pill(bg, color, 16, 13, 6)
+	p.add_theme_stylebox_override("panel", sb)
 	var lbl := _label(text, "MonoSmall")
-	lbl.add_theme_font_size_override("font_size", 17)
-	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_font_size_override("font_size", 16)
+	lbl.add_theme_color_override("font_color", color.darkened(0.32))
 	p.add_child(lbl)
 	return p
 
@@ -3659,18 +3974,18 @@ func _accent_card(accent_color: Color, bg_color: Color) -> PanelContainer:
 	var p := PanelContainer.new()
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg_color
-	sb.border_color = Color(accent_color.r, accent_color.g, accent_color.b, 0.72)
+	sb.border_color = accent_color
 	sb.border_width_left = 4
-	sb.border_width_top = 1
-	sb.border_width_right = 1
-	sb.border_width_bottom = 1
-	sb.set_corner_radius_all(22)
+	sb.border_width_top = 2
+	sb.border_width_right = 2
+	sb.border_width_bottom = 5
+	sb.set_corner_radius_all(24)
 	sb.content_margin_left = 20
 	sb.content_margin_right = 20
 	sb.content_margin_top = 18
 	sb.content_margin_bottom = 18
-	sb.shadow_color = Color(0.02, 0.01, 0.05, 0.36)
-	sb.shadow_size = 12
+	sb.shadow_color = UITheme.SHADOW_WARM
+	sb.shadow_size = 10
 	sb.shadow_offset = Vector2(0, 5)
 	sb.anti_aliasing = true
 	p.add_theme_stylebox_override("panel", sb)
@@ -3702,31 +4017,32 @@ func _metric_column(k: String, val: String, color: Color) -> VBoxContainer:
 
 
 func _mini_meter(name_text: String, value: int, color: Color) -> VBoxContainer:
-	var v := _vbox(5)
+	var v := _vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := HBoxContainer.new()
 	v.add_child(h)
 	var nl := _label(name_text, "Tiny")
 	nl.add_theme_font_size_override("font_size", 17)
+	nl.add_theme_color_override("font_color", UITheme.TEXT)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(nl)
 	var vl := _label(str(value), "MonoSmall")
 	vl.add_theme_font_size_override("font_size", 18)
-	vl.add_theme_color_override("font_color", color)
+	vl.add_theme_color_override("font_color", color.darkened(0.22))
 	h.add_child(vl)
-	v.add_child(_colored_bar(value, 100, color, 8))
+	v.add_child(_colored_bar(value, 100, color, 14))
 	return v
 
 
-func _colored_bar(value: int, max_value: int, color: Color, height: int = 10) -> ProgressBar:
+func _colored_bar(value: int, max_value: int, color: Color, height: int = 14) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.max_value = max(1, max_value)
 	bar.value = clampi(value, 0, max(1, max_value))
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, height)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_theme_stylebox_override("background", UITheme._surface(Color(1, 1, 1, 0.08), Color(0, 0, 0, 0), 99, 0, 0, 0))
-	bar.add_theme_stylebox_override("fill", UITheme._surface(color, Color(0, 0, 0, 0), 99, 0, 0, 0))
+	bar.add_theme_stylebox_override("background", UITheme.candy_track())
+	bar.add_theme_stylebox_override("fill", UITheme.candy_fill(color))
 	return bar
 
 
@@ -3735,13 +4051,14 @@ func _labeled_bar(label_text: String, value: int, max_value: int, color: Color) 
 	var h := HBoxContainer.new()
 	var kl := _label(label_text, "Muted")
 	kl.add_theme_font_size_override("font_size", 20)
+	kl.add_theme_color_override("font_color", UITheme.TEXT)
 	kl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(kl)
 	var val := _label("%d / %d" % [value, max_value], "MonoSmall")
-	val.add_theme_color_override("font_color", color)
+	val.add_theme_color_override("font_color", color.darkened(0.22))
 	h.add_child(val)
 	v.add_child(h)
-	v.add_child(_colored_bar(value, max_value, color, 10))
+	v.add_child(_colored_bar(value, max_value, color, 14))
 	return v
 
 
@@ -3751,8 +4068,8 @@ func _growth_pips(current: int, total: int) -> Control:
 	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for i in total:
 		var pip := _label("●", "Tiny")
-		pip.add_theme_font_size_override("font_size", 14)
-		pip.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if i < current else Color(1, 1, 1, 0.22))
+		pip.add_theme_font_size_override("font_size", 16)
+		pip.add_theme_color_override("font_color", UITheme.GOLD if i < current else UITheme.BORDER_LIP)
 		row.add_child(pip)
 	return row
 
@@ -3760,7 +4077,7 @@ func _growth_pips(current: int, total: int) -> Control:
 func _section_header(title: String, subtitle: String = "") -> VBoxContainer:
 	var v := _vbox(2)
 	var t := _label(title, "H2")
-	t.add_theme_font_size_override("font_size", 38)
+	t.add_theme_font_size_override("font_size", 36)
 	v.add_child(t)
 	if not subtitle.is_empty():
 		v.add_child(_wrapped(subtitle, 19, UITheme.MUTED))
@@ -3771,13 +4088,13 @@ func _link_button(text: String) -> Button:
 	var btn := Button.new()
 	btn.text = text
 	btn.theme_type_variation = "GhostButton"
-	btn.custom_minimum_size = Vector2(0, 48)
-	btn.add_theme_font_size_override("font_size", 19)
-	btn.add_theme_color_override("font_color", UITheme.GOLD)
-	btn.add_theme_color_override("font_hover_color", UITheme.GOLD_BRIGHT)
-	btn.add_theme_stylebox_override("normal", UITheme._pill(Color(0.95, 0.72, 0.34, 0.10), UITheme.HAIRLINE_GOLD, 16, 14, 6))
-	btn.add_theme_stylebox_override("hover", UITheme._pill(Color(0.95, 0.72, 0.34, 0.20), UITheme.GOLD, 16, 14, 6))
-	btn.add_theme_stylebox_override("pressed", UITheme._pill(Color(0.95, 0.72, 0.34, 0.14), UITheme.GOLD, 16, 14, 6))
+	btn.custom_minimum_size = Vector2(0, 46)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_color_override("font_color", UITheme.GOLD_LIP)
+	btn.add_theme_color_override("font_hover_color", UITheme.ACCENT_DARK)
+	btn.add_theme_stylebox_override("normal", UITheme._pill(UITheme.GOLD_TINT, UITheme.GOLD, 16, 14, 6))
+	btn.add_theme_stylebox_override("hover", UITheme._pill(UITheme.GOLD_BRIGHT, UITheme.GOLD_LIP, 16, 14, 6))
+	btn.add_theme_stylebox_override("pressed", UITheme._pill(UITheme.GOLD, UITheme.GOLD_LIP, 16, 14, 6))
 	_wire_click(btn)
 	return btn
 
@@ -3854,7 +4171,7 @@ func _rich_button(title: String, description: String, variation: String = "Choic
 	if not right_tag.is_empty():
 		var tag := _label(right_tag, "MonoSmall")
 		tag.add_theme_font_size_override("font_size", 18)
-		tag.add_theme_color_override("font_color", Color("#3B2B10") if dark_ink else UITheme.GOLD)
+		tag.add_theme_color_override("font_color", Color("#3B2B10") if dark_ink else UITheme.GOLD_LIP)
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		head.add_child(tag)
 	if not description.is_empty():
@@ -4063,9 +4380,9 @@ func _emit_action_deltas() -> void:
 			_pulse_control(_header_cash, 1.10)
 
 	if day_diff > 0:
-		_spawn_floating_pill("Day %d  ·  Rested" % (day_now + 1), UITheme.GOLD_BRIGHT, Vector2(left_x, base_y + left_stack * 42.0))
+		_spawn_floating_pill("Day %d  ·  Rested" % (day_now + 1), UITheme.GOLD, Vector2(left_x, base_y + left_stack * 42.0))
 		left_stack += 1
-		if _header_age != null:
+		if _header_age != null and is_instance_valid(_header_age):
 			_pulse_control(_header_age, 1.08)
 
 	if en_diff != 0:
@@ -4103,11 +4420,11 @@ func _spawn_floating_pill(text: String, color: Color, pos: Vector2) -> void:
 		return
 	var pill := PanelContainer.new()
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_theme_stylebox_override("panel", UITheme._pill(Color(0.08, 0.07, 0.13, 0.92), Color(color.r, color.g, color.b, 0.72), 18, 14, 6))
+	pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.PANEL, color, 18, 14, 6, 4))
 	var lbl := _label(text, "MonoSmall")
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.add_theme_font_size_override("font_size", 20)
-	lbl.add_theme_color_override("font_color", color)
+	lbl.add_theme_color_override("font_color", color.darkened(0.30))
 	pill.add_child(lbl)
 	pill.position = pos
 	_fx_layer.add_child(pill)
@@ -4149,61 +4466,133 @@ func _shake_control(ctrl: Control) -> void:
 
 
 func _show_life_over_modal(report: Dictionary) -> void:
-	## DRAMATIC GAME OVER / LEGACY SCORECARD MODAL (Grade S / A / B / C / F)
+	## CELEBRATORY SUNLIT GAME OVER / LEGACY SCORECARD MODAL (Grade S / A / B / C / F)
 	if report.is_empty():
 		report = game.get_legacy_report()
 	_modal_kind = "gameover"
 	var grade := str(report.get("grade", "C"))
-	var grade_color := UITheme.MUTED
+	var medal_bg := UITheme.PANEL_2
+	var medal_ring := UITheme.BORDER_LIP
+	var medal_lip := UITheme.BORDER_LIP
+	var medal_ink := UITheme.MUTED
+	var stars_text := "★  ☆  ☆"
 	match grade:
-		"S": grade_color = UITheme.GOLD_BRIGHT
-		"A": grade_color = UITheme.ACCENT
-		"B": grade_color = UITheme.BLUE
-		"F": grade_color = UITheme.CORAL
+		"S":
+			medal_bg = UITheme.GOLD_TINT
+			medal_ring = UITheme.GOLD
+			medal_lip = UITheme.GOLD_PRESS
+			medal_ink = UITheme.GOLD_LIP
+			stars_text = "★  ★  ★"
+		"A":
+			medal_bg = UITheme.ACCENT_TINT
+			medal_ring = UITheme.ACCENT
+			medal_lip = UITheme.ACCENT_LIP
+			medal_ink = UITheme.ACCENT_LIP
+			stars_text = "★  ★  ★"
+		"B":
+			medal_bg = UITheme.BLUE_TINT
+			medal_ring = UITheme.BLUE
+			medal_lip = UITheme.BLUE_LIP
+			medal_ink = UITheme.BLUE_LIP
+			stars_text = "★  ★  ☆"
+		"F":
+			medal_bg = UITheme.CORAL_TINT
+			medal_ring = UITheme.CORAL
+			medal_lip = UITheme.CORAL_LIP
+			medal_ink = UITheme.CORAL_LIP
+			stars_text = "☆  ☆  ☆"
 
-	var body := _modal_shell(str(report.get("headline", "Life Complete")), str(report.get("ribbon", "Your Legacy")), 860, false)
+	var body := _modal_shell(str(report.get("headline", "Life Complete")), str(report.get("ribbon", "Your Legacy")), 560, false)
 
-	# Giant centered Legacy Grade Seal
+	# Vibrant 3-star celebration banner above the Grade crest
+	var stars := _label(stars_text, "H2")
+	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stars.add_theme_font_size_override("font_size", 34)
+	stars.add_theme_color_override("font_color", UITheme.GOLD if grade != "F" else UITheme.CORAL)
+	body.add_child(stars)
+
+	# Double-ring Golden Medal Seal (#FEF3C7 fill, 6px #F59E0B border, 8px #D97706 lip)
 	var seal_center := CenterContainer.new()
 	body.add_child(seal_center)
 	var seal := PanelContainer.new()
-	seal.custom_minimum_size = Vector2(148, 148)
-	seal.add_theme_stylebox_override("panel", UITheme._surface(Color("#1A1626"), grade_color, 74, 0, 16, 3))
+	seal.custom_minimum_size = Vector2(158, 158)
+	var seal_sb := StyleBoxFlat.new()
+	seal_sb.bg_color = medal_bg
+	seal_sb.border_color = medal_ring
+	seal_sb.border_width_top = 6
+	seal_sb.border_width_left = 6
+	seal_sb.border_width_right = 6
+	seal_sb.border_width_bottom = 9
+	seal_sb.set_corner_radius_all(79)
+	seal_sb.shadow_color = UITheme.SHADOW_WARM
+	seal_sb.shadow_size = 12
+	seal_sb.shadow_offset = Vector2(0, 5)
+	seal_sb.anti_aliasing = true
+	seal.add_theme_stylebox_override("panel", seal_sb)
 	seal_center.add_child(seal)
+
+	var inner_ring := PanelContainer.new()
+	inner_ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var ir_sb := UITheme._surface(Color(0, 0, 0, 0), medal_lip, 68, 0, 0, 2)
+	ir_sb.expand_margin_left = -8
+	ir_sb.expand_margin_right = -8
+	ir_sb.expand_margin_top = -8
+	ir_sb.expand_margin_bottom = -8
+	inner_ring.add_theme_stylebox_override("panel", ir_sb)
+	seal.add_child(inner_ring)
+
 	var glbl := _label(grade, "H1")
 	glbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	glbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	glbl.add_theme_font_size_override("font_size", 92)
-	glbl.add_theme_color_override("font_color", grade_color)
-	seal.add_child(glbl)
-	var slbl := _label("LEGACY SCORE  ·  %d / 100" % int(report.get("score", 0)), "MonoSmall")
+	glbl.add_theme_font_size_override("font_size", 96)
+	glbl.add_theme_color_override("font_color", medal_ink)
+	inner_ring.add_child(glbl)
+
+	var slbl := _label("LEGACY SCORE  ·  %d / 100" % int(report.get("score", 0)), "Overline")
 	slbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slbl.add_theme_font_size_override("font_size", 18)
-	slbl.add_theme_color_override("font_color", grade_color)
+	slbl.add_theme_font_size_override("font_size", 19)
+	slbl.add_theme_color_override("font_color", medal_ink)
 	body.add_child(slbl)
 
-	body.add_child(_wrapped(str(report.get("summary", "")), 21, UITheme.IVORY, true))
+	body.add_child(_wrapped(str(report.get("summary", "")), 20, UITheme.TEXT, true))
 
-	# Clean 2x2 Legacy Receipt
-	var receipt := _card("PanelSunken")
+	# 4 Chunky Color-Tinted Stat Cards (Emerald, Gold, Blue, Violet)
 	var rgrid := GridContainer.new()
 	rgrid.columns = 2
-	rgrid.add_theme_constant_override("h_separation", 18)
-	rgrid.add_theme_constant_override("v_separation", 14)
-	receipt.add_child(rgrid)
-	rgrid.add_child(_metric_column("PEAK NET WORTH", _money(int(report.get("peak_net_worth_paise", 0))), UITheme.GOLD_BRIGHT))
-	rgrid.add_child(_metric_column("LIFE LIVED", "%d days · Age %s" % [int(report.get("days_lived", 1)), str(report.get("age_reached", "18y 0m"))], UITheme.IVORY))
-	rgrid.add_child(_metric_column("CAREER PEAK", str(report.get("peak_job", "Self-Employed")), UITheme.ACCENT))
-	rgrid.add_child(_metric_column("EMPIRE BUILT", "%d biz · %d homes" % [int(report.get("businesses_owned", 0)), int(report.get("properties_owned", 0))], UITheme.BLUE))
-	body.add_child(receipt)
+	rgrid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rgrid.add_theme_constant_override("h_separation", 10)
+	rgrid.add_theme_constant_override("v_separation", 10)
+	rgrid.add_child(_legacy_stat_card("PEAK NET WORTH", _money(int(report.get("peak_net_worth_paise", 0))), UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP))
+	rgrid.add_child(_legacy_stat_card("LIFE LIVED", "%d days · %s" % [int(report.get("days_lived", 1)), str(report.get("age_reached", "18y 0m"))], UITheme.GOLD_TINT, UITheme.GOLD, UITheme.GOLD_LIP))
+	rgrid.add_child(_legacy_stat_card("CAREER PEAK", str(report.get("peak_job", "Self-Employed")), UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP))
+	rgrid.add_child(_legacy_stat_card("EMPIRE BUILT", "%d biz · %d homes" % [int(report.get("businesses_owned", 0)), int(report.get("properties_owned", 0))], UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP))
+	body.add_child(rgrid)
 
-	var replay := _button("Live Another Life", "PrimaryButton", 92)
+	var replay := _button("Live Another Life", "WorkButton", 86)
 	replay.pressed.connect(func():
 		_close_modal()
 		_show_creation(false)
 	)
 	body.add_child(replay)
 	Sfx.play("event")
+
+
+func _legacy_stat_card(k: String, val: String, bg: Color, border: Color, ink: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", UITheme.toy_pill(bg, border, 18, 14, 10, 4))
+	var v := _vbox(2)
+	p.add_child(v)
+	var kl := _label(k, "Overline")
+	kl.add_theme_font_size_override("font_size", 13)
+	kl.add_theme_color_override("font_color", ink)
+	v.add_child(kl)
+	var vl := _label(val, "H3")
+	vl.add_theme_font_size_override("font_size", 21)
+	vl.add_theme_color_override("font_color", UITheme.TEXT)
+	vl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(vl)
+	return p
 
 
 func _after_result(result: Dictionary, sound: String = "success") -> void:
