@@ -22,7 +22,9 @@ See `FULL_DESCRIPTION.txt`.
 | Asset | File | Specification |
 |---|---|---|
 | App icon | `icon_512.png` | 512×512 PNG |
-| Feature graphic | `feature_graphic_1024x500.png` | 1024×500, 24-bit PNG |
+| Feature graphic | `feature_graphic_1024x500.png` | 1024×500, 24-bit RGB PNG |
+| Promo video | `promo_video.mp4` | 1920×1080 30fps H.264 + AAC (`ambient_loop.ogg`) |
+| Edited store screenshots | `screenshots_edited/01_empire.png` .. `08_offline.png` | 1080×1920 framed + captioned PNGs |
 | 01 Title | `screenshots/01_title.png` | 1080×2400 actual |
 | 02 Life dashboard | `screenshots/02_life.png` | 1080×2400 actual |
 | 03 Career | `screenshots/03_career.png` | 1080×2400 actual |
