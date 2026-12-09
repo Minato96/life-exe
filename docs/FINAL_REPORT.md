@@ -63,8 +63,8 @@ used. Provenance and licenses are recorded in `docs/ASSET_REGISTER.csv`.
 - Release AAB: 35 MB, `jarsigner -verify` **jar verified**, self-signed local key.
 - Debug APK: 64 MB, signed debug, both arm64-v8a and x86_64.
 - SHA-256:
-  - APK `e8745e831e68246c3d164fe6292cfad4ec8b321e80bbcadba23ff2b14694e7db`
-  - AAB `2af3d743f127f00a8bd4983b1de0cfc986b0544450719d4048ae15b32895779c`
+  - APK `e9ebdca5bce87ef277679283c367af5a5b927463943552265c9e663948915e5a`
+  - AAB `0d3701783062fcdfe6aba7eacfea8162d5f60a2c8ca80b7f68effde497ac9a28`
 - Save verification: 5,307-byte primary + 5,307/5,001-byte backups; survived
   force-stop and relaunch after an offline collect.
 - Store screenshots are actual 1080×2400 Android captures from this build.

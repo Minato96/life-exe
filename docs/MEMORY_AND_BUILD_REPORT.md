@@ -36,7 +36,7 @@ was concurrency plus an oversized Gradle heap, not a leak in the game.
 |---|---:|---:|---|
 | Godot import of 15 business scenes | **823.7 MB** | 3.2 s | `build/reports/import_peak_*.json` |
 | Debug APK export (prebuilt template) | **982.1 MB** | 9.1 s | `build/reports/debug_peak_*.json` |
-| Release AAB (Gradle, 2 GB heap) | **2,131.6 MB** | 30.4 s | `build/reports/aab_peak_20261209-083849.json` |
+| Release AAB (Gradle, 2 GB heap) | **2,031.5 MB** | 30.6 s | `build/reports/aab_peak_20261209-085309.json` |
 
 Aggregate RSS sums the process tree; shared pages are counted per process, so it
 is a conservative upper bound. The measurements were taken with no emulator

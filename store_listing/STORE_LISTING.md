@@ -28,6 +28,7 @@ See `FULL_DESCRIPTION.txt`.
 | Screenshot 3 — Empire | `screenshots/03_empire.png` | 1080×2400 actual Android capture |
 | Screenshot 4 — Business HQ | `screenshots/04_business_hq.png` | 1080×2400 actual Android capture |
 | Screenshot 7 — Empire small | `screenshots/07_empire_720.png` | 720×1280 actual Android capture |
+| Screenshot 8 — HQ small | `screenshots/08_business_hq_720.png` | 720×1280 actual Android capture |
 | Screenshot 5 — Offline return | `screenshots/05_offline_return.png` | 1080×2400 actual Android capture |
 | Screenshot 6 — Title | `screenshots/06_title.png` | 1080×2400 actual Android capture |
 
@@ -40,7 +41,7 @@ emulator. They do not fabricate states or features.
   advertising, or paid items.
 - No personal data, analytics, advertising IDs or network transmission.
 - No account or login.
-- The app requests no Android runtime permissions and does not declare INTERNET.
+- The app declares only the normal `android.permission.VIBRATE` for optional haptics. It does not declare INTERNET and requests no runtime permissions.
 - Data safety: no data collected, no data shared, data is processed locally.
 - Privacy policy draft: `docs/PRIVACY_AND_POLICY.md`.
 - Review Google Play policies and verify current screenshot/feature-graphic

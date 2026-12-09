@@ -38,11 +38,17 @@ func ensure_dir() -> Error:
 
 
 func has_save() -> bool:
-	if FileAccess.file_exists(primary_path()):
-		return true
-	for i in [1, 2]:
-		if FileAccess.file_exists(backup_path(i)):
-			return true
+	# A zero-byte file is not a save. This happens after an abrupt emulator
+	# crash; the title should offer a new life instead of a broken Continue.
+	for path in [primary_path(), backup_path(1), backup_path(2)]:
+		if not FileAccess.file_exists(path):
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
+		if f != null:
+			var size := f.get_length()
+			f.close()
+			if size > 0:
+				return true
 	return false
 
 

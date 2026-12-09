@@ -23,6 +23,8 @@ static func format(paise: int, currency: String = "INR", rates: Dictionary = {})
 			return "%s₹%.2fL" % [sign, inr_value / 100000.0]
 		if inr_value >= 1000.0:
 			return "%s₹%s" % [sign, _group_indian(int(roundf(inr_value)))]
+		if is_equal_approx(inr_value, roundf(inr_value)):
+			return "%s₹%s" % [sign, _group_indian(int(roundf(inr_value)))]
 		return "%s₹%.2f" % [sign, inr_value]
 	if value >= 1000000000.0:
 		return "%s%s%.2fB" % [sign, symbol, value / 1000000000.0]

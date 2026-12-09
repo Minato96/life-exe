@@ -14,7 +14,7 @@ not physical-device benchmarks.
 | Release AAB | **35 MB** (arm64-v8a) |
 | Save file | demo state 4,286 bytes; earlier offline collect 5,307 bytes + backups |
 | Runtime `files/` total | 1.4 MB in the test session |
-| Android permissions | **none** |
+| Android permissions | **VIBRATE only** (normal, haptics) |
 | Reference viewport | 720×1280 portrait; tested 720×1600 and 1080×2400 |
 | Simulation tick | 1 Hz; math is not frame-dependent |
 | Offline cap | 24 real hours |

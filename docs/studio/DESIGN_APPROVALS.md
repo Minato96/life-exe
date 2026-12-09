@@ -65,3 +65,20 @@ complete licensed isometric home-office illustration** (Pixabay Content License,
 Vilkasss; source in `assets/acquired/`). The card frames it on a dark field and
 keeps all text and actions on the separate plaque. Retail/Startup remain
 prototypes and are not being propagated until the Agency card is accepted.
+
+
+## Review round 2 — 2026-12-09
+- **Game Art Director: APPROVE (scoped)** — Agency L1 card and single-illustration
+  “isometric place” grammar approved. Conditions: five distinct tier
+  illustrations, Retail/Startup complete-illustration replacement, HQ banner
+  crop/next-evolution art, unified non-cartoon staff badge, matte seam. L2–L5
+  and the mixed 1080 screen remain unapproved.
+- **Game UI/UX Designer: APPROVE** — 88 vpx full-width Manage, compact
+  strip/crest, safe area and focus trap signed at 720×1280 and 1080×2400. Ship
+  with non-blocking polish: 720 scroll cue, 6 vpx right-rail alignment, `×1`
+  staff count, HQ money/wrap/overline polish, 720 HQ capture.
+- Implemented after approval: compact header (removed double Card padding),
+  `×1` staff count, whole-rupee HQ display, safe-area modal inset, zero-byte
+  save rejection, VIBRATE permission for haptics, 720 HQ capture.
+- Still open: five distinct tier illustrations; Retail/Startup replacement; HQ
+  banner crop; staff badge artwork; 6 vpx rail alignment; final 1080 capture.

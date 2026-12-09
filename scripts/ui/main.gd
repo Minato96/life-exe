@@ -672,7 +672,12 @@ func _build_header() -> Control:
 	# Compact persistent status strip. NET WORTH/name/PEND move out of the pinned
 	# chrome so the Empire scene is not competing with a second dashboard.
 	var panel := PanelContainer.new()
-	panel.theme_type_variation = "Card"
+	var header_style := StyleBoxFlat.new()
+	header_style.bg_color = Color("#0C1526")
+	header_style.border_color = Color("#2A3859")
+	header_style.set_border_width_all(1)
+	header_style.set_corner_radius_all(22)
+	panel.add_theme_stylebox_override("panel", header_style)
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 8)
@@ -1669,7 +1674,7 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 			var portrait := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
 			if not portrait.is_empty():
 				money.add_child(_art_thumb(portrait, 32, 32, 16))
-		var count := _label(str(staff.size()), "Tiny")
+		var count := _label("×%d" % staff.size(), "Tiny")
 		count.add_theme_font_size_override("font_size", 22)
 		count.add_theme_color_override("font_color", UITheme.MUTED)
 		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2612,6 +2617,19 @@ func _modal_shell(title_text: String, subtitle: String = "", content_height: int
 	_overlay_layer.add_child(dim)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var safe_l := 16
+	var safe_r := 16
+	var safe_t := 24
+	var safe_b := 24
+	if _shell_safe != null:
+		safe_l = _shell_safe.get_theme_constant("margin_left")
+		safe_r = _shell_safe.get_theme_constant("margin_right")
+		safe_t = _shell_safe.get_theme_constant("margin_top")
+		safe_b = _shell_safe.get_theme_constant("margin_bottom")
+	center.offset_left = safe_l
+	center.offset_top = safe_t
+	center.offset_right = -safe_r
+	center.offset_bottom = -safe_b
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay_layer.add_child(center)
 	var panel := PanelContainer.new()
@@ -2629,7 +2647,7 @@ func _modal_shell(title_text: String, subtitle: String = "", content_height: int
 	if not subtitle.is_empty():
 		header.add_child(_wrapped(subtitle, 20, UITheme.MUTED))
 	var scroll := ScrollContainer.new()
-	var max_scroll := maxi(360, int(get_viewport_rect().size.y) - 330)
+	var max_scroll := maxi(360, int(get_viewport_rect().size.y) - safe_t - safe_b - 310)
 	content_height = mini(content_height, max_scroll)
 	scroll.custom_minimum_size = Vector2(600, content_height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

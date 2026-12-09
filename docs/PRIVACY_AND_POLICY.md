@@ -19,7 +19,9 @@ The player can delete it via Settings → Reset all local progress.
 
 ## Android permissions
 The export preset sets `permissions/internet=false` and
-`permissions/access_network_state=false`. No runtime permissions are required.
+`permissions/access_network_state=false`. The only manifest permission is the
+normal `android.permission.VIBRATE`, used for the optional haptic feedback
+setting; it grants no data access and has no runtime prompt.
 Verify the final merged manifest with:
 ```bash
 aapt dump permissions build/android/life-exe-debug.apk
