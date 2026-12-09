@@ -77,6 +77,7 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 			"achievements": [],
 			"actions_taken": 0,
 			"work_shifts": 0,
+			"shifts_today": 0,
 			"upgrade_count": 0,
 			"event_count": 0,
 			"lifetime_earned_paise": 0,
@@ -129,6 +130,7 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 	state = GameState.new(data)
 	var run := state.run()
 	run["energy_milli"] = max_energy_milli(state)
+	_update_peaks(true)
 	_feed("A new life begins. Age 18. Background: %s." % str(bg.get("name", "Unknown")), "system")
 	return state
 
@@ -377,6 +379,7 @@ func advance_day(now_unix: int) -> Dictionary:
 	var clock := state.clock()
 	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + DAY_SECONDS
 	clock["last_tick_unix"] = now_unix
+	run["shifts_today"] = 0
 	if int(world.get("onboarding_step", 0)) <= 1:
 		world["onboarding_step"] = 2
 
@@ -465,7 +468,7 @@ func advance_day(now_unix: int) -> Dictionary:
 	var goals: Array = []
 	var day_num := life_days() + 1
 	var streak := int(run.get("streak_days", 0))
-	var msg := "Day %d — Woke up refreshed (+%d Energy)." % [day_num, energy_gained / 1000]
+	var msg := ("Day %d — Woke up refreshed (+%d Energy, -₹150 living)." % [day_num, energy_gained / 1000]) if energy_gained > 0 else ("Day %d — A fresh morning begins (-₹150 living)." % day_num)
 	if streak_bonus_cash > 0:
 		msg = "Day %d — 🔥 %d-day streak bonus +%s!" % [day_num, streak, format_inr(streak_bonus_cash)]
 	elif net_passive > 0:
@@ -574,9 +577,12 @@ func work_shift(now_unix: int) -> Dictionary:
 	if job.is_empty():
 		return _failure("Your job record is missing. Choose a new role.")
 	var cost := int(job.get("energy_cost_milli", 18000))
+	if int(state.run().get("shifts_today", 0)) >= 3:
+		return _failure("You've completed 3 shifts today. Rest (+ DAY) or try another activity!")
 	if int(state.run().get("energy_milli", 0)) < cost:
 		return _failure("Not enough energy for a shift.")
 	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
+	state.run()["shifts_today"] = int(state.run().get("shifts_today", 0)) + 1
 	var salary := int(job.get("salary_paise_per_day", 0))
 	var streak_bonus_pct := streak_bonus_pct()
 	if streak_bonus_pct > 0:
@@ -610,7 +616,7 @@ func work_shift(now_unix: int) -> Dictionary:
 	return {
 		"ok": true,
 		"lucky_break": lucky_break,
-		"message": ("%sShift complete. +" % ("BONUS SHIFT! " if lucky_break else "")) + format_inr(salary) + " · +" + str(job.get("xp_gain", 0)) + " career XP.",
+		"message": ("%sShift complete. +" % ("BONUS SHIFT! " if lucky_break else "")) + format_inr(salary) + " · +%d career XP." % int(job.get("xp_gain", 0)),
 		"event": outcome.get("event", {}),
 		"achievements": outcome.get("achievements", []),
 		"goals": outcome.get("goals", []),
@@ -1397,6 +1403,7 @@ func apply_intro_choice(choice_id: String, now_unix: int) -> Dictionary:
 			deltas.append({"label": "+2 Reputation", "positive": true, "kind": "attr"})
 			_feed("Day 1: Planned your path ahead (+4 Intel, +3 Creativity).", "action")
 	_ensure_goal_period(state, now_unix)
+	_update_peaks(true)
 	return {
 		"ok": true,
 		"event_title": title,
@@ -1613,7 +1620,7 @@ func danger_warning() -> Dictionary:
 	var mood := int(run.get("attributes", {}).get("happiness", 100))
 	var broke := int(run.get("broke_days", 0))
 	if hp <= 20:
-		return {"text": "CRITICAL HEALTH (%d)! Tap Exercise now or risk collapse." % hp, "kind": "health"}
+		return {"text": "CRITICAL HEALTH (%d)! Tap Workout now or risk collapse." % hp, "kind": "health"}
 	if broke >= 3 and mood <= 20:
 		return {"text": "DEBT WARNING! %d unpaid days — earn cash or face bankruptcy." % broke, "kind": "debt"}
 	if mood <= 15:
@@ -1672,7 +1679,7 @@ func _trigger_life_over(reason: String, headline: String, summary: String) -> vo
 	_feed("LIFE COMPLETE: %s — %s" % [headline, summary], "event")
 
 
-func _update_peaks() -> String:
+func _update_peaks(silent: bool = false) -> String:
 	var run := state.run()
 	var nw := economy.net_worth(state)
 	if nw > int(run.get("peak_net_worth_paise", 0)):
@@ -1684,8 +1691,9 @@ func _update_peaks() -> String:
 	var tier := int(r.get("tier", 1))
 	if tier > int(run.get("highest_rank_tier", 1)):
 		run["highest_rank_tier"] = tier
-		_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement")
-		return str(r.get("title", ""))
+		if not silent:
+			_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement")
+			return str(r.get("title", ""))
 	return ""
 
 

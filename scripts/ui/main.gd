@@ -421,6 +421,8 @@ func _on_goal_completed(goal: Dictionary) -> void:
 func _on_game_toast(text: String, kind: String) -> void:
 	if kind == "error":
 		Sfx.play("error")
+		if text.to_lower().find("energy") != -1:
+			return # Handled with Energy-bar shake & clear "+ DAY" toast in _after_result
 	_show_toast(text, kind)
 
 
@@ -619,8 +621,16 @@ func _on_continue_pressed() -> void:
 
 func _show_game_shell() -> void:
 	_snap_cash_paise = -1
+	if _cash_tween != null and _cash_tween.is_valid():
+		_cash_tween.kill()
+	if _toast_box != null:
+		_clear(_toast_box)
+	_display_cash_value = float(game.economy.cash(game.state)) if (game != null and game.has_active_session()) else 0.0
 	if _title_layer != null:
 		_title_layer.visible = false
+	if _creation_layer != null:
+		_creation_layer.queue_free()
+		_creation_layer = null
 	if _shell_root == null:
 		_build_shell()
 	_apply_safe_area()
@@ -2269,13 +2279,19 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	per_lbl.add_theme_color_override("font_color", UITheme.MUTED)
 	money_col.add_child(per_lbl)
 
-	var cta_text := str(BUSINESS_ENTER_VERBS.get(biz_id, "Manage  →")) if owned else "Inspect  →"
-	var cta := _button(cta_text, "PrimaryButton" if owned else "SecondaryButton", 76)
+	var cost_paise := int(biz.get("cost_paise", 0))
+	var can_buy := not owned and game.economy.cash(state) >= cost_paise
+	var cta_text := str(BUSINESS_ENTER_VERBS.get(biz_id, "Manage  →")) if owned else (("Buy · " + Money.format(cost_paise, currency, rates)) if can_buy else "Inspect  →")
+	var cta_var := "PrimaryButton" if owned else ("WorkButton" if can_buy else "SecondaryButton")
+	var cta := _button(cta_text, cta_var, 76)
 	cta.custom_minimum_size = Vector2(236, 76)
 	cta.size_flags_horizontal = Control.SIZE_SHRINK_END
 	cta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cta.add_theme_font_size_override("font_size", 22)
-	cta.pressed.connect(_show_business_hq.bind(biz_id))
+	if can_buy:
+		cta.pressed.connect(func(): _after_result(game.buy_business(biz_id), "cash"))
+	else:
+		cta.pressed.connect(_show_business_hq.bind(biz_id))
 	foot_row.add_child(cta)
 
 	return panel
@@ -2390,7 +2406,7 @@ func _show_business_hq(biz_id: String) -> void:
 
 	if not owned:
 		body.add_child(_wrapped("Acquiring this venture brings it onto your block immediately and unlocks upgrades and hiring.", 20, UITheme.DIM))
-		var acquire := _button("Acquire Venture  ·  " + Money.format(int(biz.get("cost_paise", 0)), currency, rates), "PrimaryButton", 90)
+		var acquire := _button("Buy · " + Money.format(int(biz.get("cost_paise", 0)), currency, rates), "WorkButton", 90)
 		acquire.disabled = game.economy.cash(state) < int(biz.get("cost_paise", 0))
 		acquire.pressed.connect(func():
 			var result := game.buy_business(biz_id)
@@ -2818,8 +2834,10 @@ func _build_relationships_tab() -> void:
 		v.add_child(btn)
 
 	v.add_child(_hdivider())
+	var is_dating := stage >= 2
+	var end_label := ("Break Up with %s" if is_dating else "Part Ways with %s") % partner_name
 	var breakup_btn := Button.new()
-	breakup_btn.text = "Break Up with %s" % partner_name
+	breakup_btn.text = end_label
 	breakup_btn.theme_type_variation = "GhostButton"
 	breakup_btn.custom_minimum_size = Vector2(0, 50)
 	breakup_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2833,9 +2851,9 @@ func _build_relationships_tab() -> void:
 	_wire_click(breakup_btn)
 	breakup_btn.pressed.connect(func():
 		_confirm(
-			"End Relationship?",
-			"Break up with %s? This will end your relationship and affect your mood, letting you meet someone new." % partner_name,
-			"Break Up",
+			"End Relationship?" if is_dating else "Part Ways?",
+			("Break up with %s? This will end your relationship and affect your mood, letting you meet someone new." if is_dating else "Part ways with %s? You'll stay free to meet someone new.") % partner_name,
+			"Break Up" if is_dating else "Part Ways",
 			func(): _after_result(game.relationship_action("breakup"), "event"),
 			true,
 			true
@@ -3711,7 +3729,11 @@ func _show_achievement(def: Dictionary) -> void:
 func _show_toast(text: String, kind: String) -> void:
 	if _toast_box == null or text.strip_edges().is_empty():
 		return
+	for existing in _toast_box.get_children():
+		if str(existing.get_meta("toast_text", "")) == text:
+			return
 	var panel := PanelContainer.new()
+	panel.set_meta("toast_text", text)
 	panel.theme_type_variation = "Toast"
 	panel.custom_minimum_size = Vector2(560, 0)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE

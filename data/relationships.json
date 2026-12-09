@@ -27,7 +27,7 @@
       "id": "meet",
       "title": "Meet Someone",
       "description": "Say hello. The entire species runs on this trick.",
-      "energy_milli": 5000,
+      "energy_milli": 0,
       "cost_paise": 0,
       "affection": 5,
       "trust": 5,
