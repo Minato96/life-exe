@@ -24,6 +24,7 @@ const ICON_PATHS := {
 	"spark": "res://assets/icons/spark.svg",
 	"cash": "res://assets/icons/chart.svg",
 	"settings": "res://assets/icons/settings.svg",
+	"help": "res://assets/icons/help.svg",
 }
 
 const HERO_ART := "res://assets/illustrations/hero/hero_life_path.webp"
@@ -135,11 +136,14 @@ var _header_panel: PanelContainer
 var _overlay_layer: Control
 var _toast_layer: Control
 var _toast_box: VBoxContainer
+var _fx_layer: Control
 
 var _header_cash: Label
 var _header_age: Label
 var _header_energy: ProgressBar
 var _header_energy_label: Label
+var _header_energy_box: VBoxContainer
+var _next_day_btn: Button
 var _crest_vault_label: Label
 var _crest_passive_label: Label
 var _crest_collect: Button
@@ -176,6 +180,13 @@ var _creation_safe: MarginContainer
 var _origin_markers: Dictionary = {}
 var _display_cash_value := 0.0
 var _cash_tween: Tween
+var _career_subtab := "jobs"
+var _snap_cash_paise := -1
+var _snap_energy_milli := -1
+var _snap_day := -1
+var _snap_xp := -1
+var _snap_attrs: Dictionary = {}
+var _snap_skills: Dictionary = {}
 
 
 func _ready() -> void:
@@ -194,6 +205,7 @@ func _ready() -> void:
 		return
 	_build_background()
 	_build_toast_layer()
+	_build_fx_layer()
 	_build_overlay_layer()
 	_connect_game()
 	_show_title()
@@ -311,6 +323,8 @@ func _debug_demo() -> void:
 			_show_ledger_modal()
 		"hq":
 			_show_business_hq(hq_biz)
+		"help":
+			_show_help_modal()
 
 
 func _debug_sizes() -> void:
@@ -459,6 +473,13 @@ func _build_toast_layer() -> void:
 	center.add_child(_toast_box)
 
 
+func _build_fx_layer() -> void:
+	_fx_layer = Control.new()
+	_fx_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fx_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fx_layer)
+
+
 # ---------------------------------------------------------------------------
 # Title Screen — Atmospheric Cover, Zero Developer Clutter
 # ---------------------------------------------------------------------------
@@ -546,9 +567,23 @@ func _show_title() -> void:
 
 	var has_save: bool = game.has_save()
 	if has_save:
+		var preview: Dictionary = game.get_save_preview()
 		var continue_btn := _button("Continue Your Life", "PrimaryButton", 96)
 		continue_btn.pressed.connect(_on_continue_pressed)
 		actions.add_child(continue_btn)
+		if not preview.is_empty():
+			var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
+			var p_cash := Money.format(int(preview.get("cash_paise", 0)), str(preview.get("currency", "INR")), rates)
+			var p_lbl := _label("Auto-saved  ·  %s  ·  Age %s  ·  Day %d  ·  %s" % [
+				str(preview.get("name", "Alex")),
+				str(preview.get("age", "18y 0m")),
+				int(preview.get("day", 1)),
+				p_cash,
+			], "Tiny")
+			p_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			p_lbl.add_theme_font_size_override("font_size", 18)
+			p_lbl.add_theme_color_override("font_color", UITheme.ACCENT)
+			actions.add_child(p_lbl)
 	var new_btn := _button("Begin a New Life", "SecondaryButton" if has_save else "PrimaryButton", 92)
 	new_btn.pressed.connect(func(): _show_creation(true))
 	actions.add_child(new_btn)
@@ -575,6 +610,7 @@ func _on_continue_pressed() -> void:
 # ---------------------------------------------------------------------------
 
 func _show_game_shell() -> void:
+	_snap_cash_paise = -1
 	if _title_layer != null:
 		_title_layer.visible = false
 	if _shell_root == null:
@@ -640,18 +676,22 @@ func _build_shell() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.scroll_deadzone = 12
 	_scroll.follow_focus = true
 	_shell_box.add_child(_scroll)
 
 	var content_margin := MarginContainer.new()
 	content_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content_margin.add_theme_constant_override("margin_right", 2)
 	content_margin.add_theme_constant_override("margin_bottom", 18)
 	_scroll.add_child(content_margin)
 
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_theme_constant_override("separation", 18)
+	_content.child_entered_tree.connect(_make_scrollable)
 	content_margin.add_child(_content)
 
 	_shell_box.add_child(_build_nav())
@@ -689,8 +729,9 @@ func _build_header() -> PanelContainer:
 
 	# Center-right: Energy bar
 	var energy_box := _vbox(5)
-	energy_box.custom_minimum_size = Vector2(180, 0)
+	energy_box.custom_minimum_size = Vector2(156, 0)
 	energy_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_header_energy_box = energy_box
 	row.add_child(energy_box)
 	var energy_top := HBoxContainer.new()
 	energy_top.add_theme_constant_override("separation", 6)
@@ -710,28 +751,42 @@ func _build_header() -> PanelContainer:
 	_header_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	energy_box.add_child(_header_energy)
 
-	# Far right: Tactile icon-only Settings gear button (no clunky "SET" box!)
-	var settings_btn := Button.new()
-	settings_btn.theme_type_variation = "GhostButton"
-	settings_btn.custom_minimum_size = Vector2(68, 68)
-	settings_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	settings_btn.focus_mode = Control.FOCUS_ALL
-	var gear_sb := UITheme._surface(Color(1, 0.94, 0.85, 0.06), UITheme.HAIRLINE, 20, 0, 0, 1)
-	var gear_hover := UITheme._surface(Color(0.95, 0.72, 0.34, 0.16), UITheme.HAIRLINE_GOLD, 20, 0, 0, 1)
-	settings_btn.add_theme_stylebox_override("normal", gear_sb)
-	settings_btn.add_theme_stylebox_override("hover", gear_hover)
-	settings_btn.add_theme_stylebox_override("pressed", gear_hover)
-	var gear_center := CenterContainer.new()
-	gear_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	gear_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	settings_btn.add_child(gear_center)
-	var gear_ic := _icon("settings", 30)
-	gear_ic.modulate = UITheme.IVORY
-	gear_center.add_child(gear_ic)
-	_wire_click(settings_btn)
+	# Far right: Tactile icon-only Help (?) and Settings gear buttons
+	var btn_group := HBoxContainer.new()
+	btn_group.add_theme_constant_override("separation", 8)
+	btn_group.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(btn_group)
+
+	var help_btn := _hud_icon_button("help", 58, 28, UITheme.GOLD)
+	help_btn.pressed.connect(_show_help_modal)
+	btn_group.add_child(help_btn)
+
+	var settings_btn := _hud_icon_button("settings", 58, 28, UITheme.IVORY)
 	settings_btn.pressed.connect(_open_settings)
-	row.add_child(settings_btn)
+	btn_group.add_child(settings_btn)
 	return panel
+
+
+func _hud_icon_button(icon_name: String, box_size: int, icon_size: int, tint: Color) -> Button:
+	var btn := Button.new()
+	btn.theme_type_variation = "GhostButton"
+	btn.custom_minimum_size = Vector2(box_size, box_size)
+	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn.focus_mode = Control.FOCUS_ALL
+	var normal_sb := UITheme._surface(Color(1, 0.94, 0.85, 0.06), UITheme.HAIRLINE, 18, 0, 0, 1)
+	var hover_sb := UITheme._surface(Color(0.95, 0.72, 0.34, 0.16), UITheme.HAIRLINE_GOLD, 18, 0, 0, 1)
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", hover_sb)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(center)
+	var ic := _icon(icon_name, icon_size)
+	ic.modulate = tint
+	center.add_child(ic)
+	_wire_click(btn)
+	return btn
 
 
 func _build_nav() -> Control:
@@ -806,6 +861,10 @@ func _refresh_header() -> void:
 	_header_energy.max_value = max_energy
 	_header_energy.value = energy
 	_header_energy_label.text = "%s / %s" % [Money.compact_energy(energy), Money.compact_energy(max_energy)]
+	var low_energy := max_energy > 0 and float(energy) / float(max_energy) <= 0.22
+	_header_energy_label.add_theme_color_override("font_color", UITheme.CORAL if low_energy else UITheme.IVORY)
+	if _snap_cash_paise < 0:
+		_capture_hud_snapshot()
 
 
 func _update_cash_display(target: float, currency: String, rates: Dictionary) -> void:
@@ -860,6 +919,7 @@ func _refresh_tab() -> void:
 		"business": _build_business_tab()
 		"wealth": _build_wealth_tab()
 		"relationships": _build_relationships_tab()
+	_make_scrollable(_content)
 	if _scroll != null:
 		_scroll.set_deferred("scroll_vertical", scroll_pos)
 
@@ -949,7 +1009,7 @@ func _build_life_tab() -> void:
 
 	_content.add_child(hero)
 
-	# 2. TODAY'S CHAPTER (Focus Directive — warm editorial card with gold left accent)
+	# 2. TODAY'S CHAPTER + CONTEXTUAL NEXT MOVE
 	var goal_views: Dictionary = game.goal_views()
 	var focus := _pick_focus_goal(goal_views)
 	var focus_card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
@@ -961,6 +1021,17 @@ func _build_life_tab() -> void:
 	var ftag := _label("TODAY'S CHAPTER", "Overline")
 	ftag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fhead.add_child(ftag)
+	if job.is_empty():
+		var find_job := _link_button("Find a Job  →")
+		find_job.pressed.connect(func():
+			_career_subtab = "jobs"
+			_switch_tab("career")
+		)
+		fhead.add_child(find_job)
+	elif game.economy.pending(state) > 0:
+		var vault_btn := _link_button("Collect Vault  →")
+		vault_btn.pressed.connect(func(): _switch_tab("business"))
+		fhead.add_child(vault_btn)
 	var all_goals := _link_button("All Goals  →")
 	all_goals.pressed.connect(_show_goals_modal)
 	fhead.add_child(all_goals)
@@ -986,9 +1057,29 @@ func _build_life_tab() -> void:
 		fv.add_child(_wrapped("Fresh daily and weekly goals arrive after the UTC reset.", 21, UITheme.MUTED))
 	_content.add_child(focus_card)
 
-	# 3. LIVING YOUR DAY (Quick Work Shift + Tactile Daily Actions)
-	_content.add_child(_section_header("Your Day", "Spend energy to shape your habits, skills, and cash."))
+	# 3. LIVING YOUR DAY — Active Next Day Rest + Quick Work Shift + Daily Actions
+	_content.add_child(_section_header("Your Day", "Spend energy to grow. Tap Next Day to rest & recharge."))
+
+	var cur_en := int(run.get("energy_milli", 0))
+	var max_en := game.max_energy_milli()
+	var is_low_en := max_en > 0 and float(cur_en) / float(max_en) <= 0.25
+	var passive_day := game.economy.passive_per_day(state)
+	var day_sub := "+65% Energy  ·  +1 Day" + ("  ·  +%s passive" % Money.format(passive_day, currency, rates) if passive_day > 0 else "")
+	var day_btn := _rich_button(
+		"Next Day  ·  Rest & Recharge",
+		day_sub,
+		"PrimaryButton" if is_low_en else "ChoiceButton",
+		96,
+		is_low_en,
+		"Day %d → %d" % [game.get_life_days() + 1, game.get_life_days() + 2]
+	)
+	day_btn.pressed.connect(func(): _after_result(game.next_day(), "success"))
+	_next_day_btn = day_btn
+	_content.add_child(day_btn)
+
 	if not job.is_empty():
+		var shift_cost := int(job.get("energy_cost_milli", 0))
+		var can_shift := cur_en >= shift_cost
 		var shift_card := _accent_card(UITheme.ACCENT, Color("#182224"))
 		var sh := HBoxContainer.new()
 		sh.add_theme_constant_override("separation", 14)
@@ -1000,16 +1091,17 @@ func _build_life_tab() -> void:
 		var srole := _label(job_title, "SerifSmall")
 		srole.add_theme_font_size_override("font_size", 32)
 		sinfo.add_child(srole)
-		sinfo.add_child(_label("+%s  ·  %s EN  ·  +%d XP" % [
+		sinfo.add_child(_label("+%s  ·  -%s EN  ·  +%d XP" % [
 			Money.format(int(job.get("salary_paise_per_day", 0)), currency, rates),
-			Money.compact_energy(int(job.get("energy_cost_milli", 0))),
+			Money.compact_energy(shift_cost),
 			int(job.get("xp_gain", 0)),
 		], "Tiny"))
-		var clock_btn := _button("Clock In", "PrimaryButton", 76)
+		var clock_btn := _button("Clock In", "PrimaryButton" if can_shift else "SecondaryButton", 76)
 		clock_btn.custom_minimum_size = Vector2(180, 76)
 		clock_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 		clock_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		clock_btn.disabled = int(run.get("energy_milli", 0)) < int(job.get("energy_cost_milli", 0))
+		if not can_shift:
+			clock_btn.modulate = Color(1, 1, 1, 0.58)
 		clock_btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
 		sh.add_child(clock_btn)
 		_content.add_child(shift_card)
@@ -1023,19 +1115,83 @@ func _build_life_tab() -> void:
 		grid.add_child(_action_tile(action))
 	_content.add_child(grid)
 
-	# 4. SOMEONE IN YOUR LIFE (Warm personal preview)
+	# 4. LIVE LIFE CHRONICLE (BitLife-style living story feed right on screen)
+	_content.add_child(_build_live_chronicle_card(run))
+
+	# 5. SOMEONE IN YOUR LIFE (Warm personal preview)
 	_content.add_child(_build_relationship_card())
 
-	# 5. LIFE JOURNAL SHORTCUTS (Vitals, Awards, Activity — replaces bureaucratic "DOSSIER")
+	# 6. LIFE JOURNAL SHORTCUTS (Vitals, Awards, Activity)
 	_content.add_child(_build_journal_strip())
+
+
+func _build_live_chronicle_card(run: Dictionary) -> Control:
+	var card := _card()
+	var v := _vbox(10)
+	card.add_child(v)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	v.add_child(head)
+	var tag := _label("LIFE CHRONICLE", "Overline")
+	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(tag)
+	var full_btn := _link_button("Full Story  →")
+	full_btn.pressed.connect(_show_activity_modal)
+	head.add_child(full_btn)
+
+	var feed: Array = run.get("feed", [])
+	if feed.is_empty():
+		v.add_child(_wrapped("Day 1 begins. Take a side hustle, land a job, or tap Next Day to watch your story unfold.", 19, UITheme.MUTED))
+	else:
+		var start := maxi(0, feed.size() - 4)
+		for i in range(feed.size() - 1, start - 1, -1):
+			var item: Dictionary = feed[i]
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			var dot := _label("●", "Tiny")
+			dot.add_theme_font_size_override("font_size", 14)
+			dot.add_theme_color_override("font_color", _feed_color(str(item.get("kind", "action"))))
+			row.add_child(dot)
+			row.add_child(_wrapped(str(item.get("text", "")), 19, UITheme.IVORY if i == feed.size() - 1 else UITheme.MUTED))
+			v.add_child(row)
+	return card
+
+
+func _action_gain_summary(action: Dictionary) -> String:
+	var parts: Array[String] = []
+	var earn := int(action.get("earn_paise", 0))
+	var cash_cost := int(action.get("cost_paise", 0))
+	if earn > 0:
+		parts.append("+" + _money(earn))
+	if cash_cost > 0:
+		parts.append("-" + _money(cash_cost))
+	var effects: Dictionary = action.get("effects", {})
+	var attrs: Dictionary = effects.get("attributes", {})
+	var short_names := {
+		"intelligence": "Intel",
+		"discipline": "Disc",
+		"health": "Health",
+		"happiness": "Mood",
+		"charisma": "Char",
+		"reputation": "Rep",
+		"creativity": "Creat",
+	}
+	var added := 0
+	for key in attrs:
+		var delta := int(attrs[key])
+		if delta > 0 and added < 2:
+			parts.append("+%d %s" % [delta, str(short_names.get(key, _pretty(str(key))))])
+			added += 1
+	return " · ".join(parts)
 
 
 func _action_tile(action: Dictionary) -> Button:
 	var energy_cost := int(action.get("energy_milli", 0))
 	var cash_cost := int(action.get("cost_paise", 0))
-	var earn := int(action.get("earn_paise", 0))
 	var action_id := str(action.get("id", ""))
-	var available: bool = int(game.state.run().get("energy_milli", 0)) >= energy_cost and game.economy.cash(game.state) >= cash_cost
+	var has_energy := int(game.state.run().get("energy_milli", 0)) >= energy_cost
+	var has_cash := game.economy.cash(game.state) >= cash_cost
+	var available: bool = has_energy and has_cash
 
 	var accent := UITheme.GOLD
 	match action_id:
@@ -1047,11 +1203,12 @@ func _action_tile(action: Dictionary) -> Button:
 
 	var btn := Button.new()
 	btn.theme_type_variation = "ChoiceButton"
-	btn.custom_minimum_size = Vector2(0, 196)
+	btn.custom_minimum_size = Vector2(0, 206)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
-	btn.disabled = not available
-	btn.pressed.connect(func(): _after_result(game.perform_action(action_id), "success"))
+	if not available:
+		btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
+	btn.pressed.connect(func(): _after_result(game.perform_action(action_id), "cash" if int(action.get("earn_paise", 0)) > 0 else "success"))
 	_wire_click(btn)
 
 	var margin := MarginContainer.new()
@@ -1075,14 +1232,12 @@ func _action_tile(action: Dictionary) -> Button:
 	var title := _label(str(action.get("title", "Action")), "H3")
 	title.add_theme_font_size_override("font_size", 24)
 	tbox.add_child(title)
-	var meta_parts: Array[String] = ["%s EN" % Money.compact_energy(energy_cost)]
-	if cash_cost > 0:
-		meta_parts.append("-" + _money(cash_cost))
-	if earn > 0:
-		meta_parts.append("+" + _money(earn))
-	var meta := _label(" · ".join(meta_parts), "Tiny")
-	meta.add_theme_font_size_override("font_size", 18)
-	meta.add_theme_color_override("font_color", accent if available else UITheme.DIM)
+	var gain_str := _action_gain_summary(action)
+	var meta_text := ("%s · -%s EN" % [gain_str, Money.compact_energy(energy_cost)]) if not gain_str.is_empty() else ("-%s EN" % Money.compact_energy(energy_cost))
+	var meta := _label(meta_text, "Tiny")
+	meta.add_theme_font_size_override("font_size", 17)
+	meta.add_theme_color_override("font_color", accent if available else UITheme.CORAL)
+	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tbox.add_child(meta)
 
 	v.add_child(_wrapped(str(action.get("description", "")), 18, UITheme.MUTED))
@@ -1222,18 +1377,60 @@ func _build_career_tab() -> void:
 			bv.add_child(nl)
 	_content.add_child(card)
 
-	# 2. CRAFT & SKILLS — Clean hairline-separated mastery list (no stacked boxes!)
-	_content.add_child(_section_header("Craft & Skills", "Study to unlock senior roles and sharpen your edge."))
-	var skills_card := _card()
-	var sv := _vbox(14)
-	skills_card.add_child(sv)
-	for i in content.skills.size():
-		if i > 0:
-			sv.add_child(_hdivider())
-		sv.add_child(_skill_row(content.skills[i], run, currency, rates))
-	_content.add_child(skills_card)
+	# 2. SEGMENTED SWITCHER: OPEN JOBS | TRAIN SKILLS (Jobs first!)
+	var switcher := HBoxContainer.new()
+	switcher.add_theme_constant_override("separation", 10)
+	_content.add_child(switcher)
+	var jobs_tab_btn := _button("Open Jobs", "PrimaryButton" if _career_subtab == "jobs" else "SecondaryButton", 68)
+	jobs_tab_btn.add_theme_font_size_override("font_size", 21)
+	jobs_tab_btn.pressed.connect(func():
+		_career_subtab = "jobs"
+		_refresh_tab()
+	)
+	switcher.add_child(jobs_tab_btn)
+	var skills_tab_btn := _button("Train Skills", "PrimaryButton" if _career_subtab == "skills" else "SecondaryButton", 68)
+	skills_tab_btn.add_theme_font_size_override("font_size", 21)
+	skills_tab_btn.pressed.connect(func():
+		_career_subtab = "skills"
+		_refresh_tab()
+	)
+	switcher.add_child(skills_tab_btn)
 
-	# 3. CAREER TRACKS — Visual illustrated track headers + promotion steps
+	if _career_subtab == "skills":
+		# CRAFT & SKILLS — Clean hairline-separated mastery list
+		_content.add_child(_section_header("Craft & Skills", "Study to unlock senior roles and higher paydays."))
+		var skills_card := _card()
+		var sv := _vbox(14)
+		skills_card.add_child(sv)
+		for i in content.skills.size():
+			if i > 0:
+				sv.add_child(_hdivider())
+			sv.add_child(_skill_row(content.skills[i], run, currency, rates))
+		_content.add_child(skills_card)
+		return
+
+	# OPEN JOBS: "Ready to Apply Now" highlight card right at the top!
+	var current_job_id := str(run.get("career", {}).get("job_id", ""))
+	var eligible_roles: Array = []
+	for path_name in content.career_path_order:
+		for role in content.career_paths[path_name]:
+			var rid := str(role.get("id", ""))
+			if rid != current_job_id and bool(game.simulation.requirements_for_job(rid).get("ok", false)):
+				eligible_roles.append(role)
+	eligible_roles.sort_custom(func(a, b): return int(a.get("salary_paise_per_day", 0)) > int(b.get("salary_paise_per_day", 0)))
+
+	if not eligible_roles.is_empty():
+		var ready_card := _accent_card(UITheme.ACCENT, Color("#152023"))
+		var ready_v := _vbox(12)
+		ready_card.add_child(ready_v)
+		ready_v.add_child(_label("READY TO APPLY NOW", "Overline"))
+		for i in mini(4, eligible_roles.size()):
+			if i > 0:
+				ready_v.add_child(_hdivider())
+			ready_v.add_child(_career_row(eligible_roles[i], run, currency, rates))
+		_content.add_child(ready_card)
+
+	# CAREER TRACKS — Visual illustrated track headers + promotion steps
 	_content.add_child(_section_header("Career Tracks", "Eighteen roles across six industries."))
 	for path_name in content.career_path_order:
 		var roles: Array = content.career_paths[path_name]
@@ -2204,6 +2401,8 @@ func _show_creation(overwrite_warning: bool) -> void:
 		move_child(_overlay_layer, get_child_count() - 1)
 	if _toast_layer != null:
 		move_child(_toast_layer, get_child_count() - 1)
+	if _fx_layer != null:
+		move_child(_fx_layer, get_child_count() - 1)
 
 	var bg := TextureRect.new()
 	bg.texture = BACKGROUND
@@ -2245,14 +2444,18 @@ func _show_creation(overwrite_warning: bool) -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.scroll_deadzone = 12
 	root.add_child(scroll)
 	var content_margin := MarginContainer.new()
 	content_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content_margin.add_theme_constant_override("margin_right", 4)
 	scroll.add_child(content_margin)
 	var page := VBoxContainer.new()
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	page.add_theme_constant_override("separation", 16)
+	page.child_entered_tree.connect(_make_scrollable)
 	content_margin.add_child(page)
 	_creation_page = page
 
@@ -2274,6 +2477,7 @@ func _show_creation(overwrite_warning: bool) -> void:
 	_origin_markers = {}
 	for i in self.content.backgrounds.size():
 		page.add_child(_origin_card(self.content.backgrounds[i], i))
+	_make_scrollable(page)
 
 	# Clean Sticky Footer (fixed text visibility bug!)
 	var footer := PanelContainer.new()
@@ -2678,6 +2882,27 @@ func _open_settings() -> void:
 		return
 	_modal_kind = "settings"
 	var body := _modal_shell("Settings", "Offline-first & saved locally on your device.", 820)
+
+	# Clear Auto-Save reassurance card
+	var autosave_card := _accent_card(UITheme.ACCENT, Color("#152023"))
+	var av := _vbox(4)
+	autosave_card.add_child(av)
+	var ahead := HBoxContainer.new()
+	ahead.add_theme_constant_override("separation", 8)
+	av.add_child(ahead)
+	var adot := _label("●", "Tiny")
+	adot.add_theme_color_override("font_color", UITheme.ACCENT)
+	ahead.add_child(adot)
+	var atitle := _label("AUTO-SAVE ACTIVE", "Overline")
+	atitle.add_theme_color_override("font_color", UITheme.ACCENT)
+	ahead.add_child(atitle)
+	av.add_child(_wrapped("Progress saves automatically after every action, every 15 seconds, and whenever you pause or leave the app.", 18, UITheme.IVORY))
+	body.add_child(autosave_card)
+
+	var help_btn := _button("How to Play & Guide", "SecondaryButton", 74)
+	help_btn.pressed.connect(_show_help_modal)
+	body.add_child(help_btn)
+
 	body.add_child(_label("DISPLAY CURRENCY", "Overline"))
 	var currency_row := HBoxContainer.new()
 	currency_row.add_theme_constant_override("separation", 8)
@@ -2695,7 +2920,7 @@ func _open_settings() -> void:
 	body.add_child(_toggle_row("Ambient Music", "music", bool(game.state.meta().get("music", true))))
 	body.add_child(_toggle_row("Haptic Feedback", "haptics", bool(game.state.meta().get("haptics", true))))
 	body.add_child(_toggle_row("Reduced Motion", "reduced_motion", bool(game.state.meta().get("reduced_motion", false))))
-	var save_btn := _button("Save Progress Now", "SecondaryButton", 74)
+	var save_btn := _button("Manual Save Backup Now", "GhostButton", 68)
 	save_btn.pressed.connect(func():
 		if game.save_now():
 			_show_toast("Progress saved locally.", "success")
@@ -2715,6 +2940,34 @@ func _open_settings() -> void:
 	var about := _button("About, Credits & Licenses", "GhostButton", 68)
 	about.pressed.connect(_show_about)
 	body.add_child(about)
+
+
+func _show_help_modal() -> void:
+	_modal_kind = "help"
+	var body := _modal_shell("How to Play", "Master your energy, career, and empire.", 860)
+	var guide := [
+		["01", "Energy & Daily Actions", "Every shift, side hustle, or workout spends Energy (top bar). Each tile shows what you gain and its Energy cost."],
+		["02", "Next Day · Rest & Recharge", "Running low on Energy? Tap Next Day on the Life tab to rest (+65% Energy), advance 1 day, trigger life events, and earn passive income immediately."],
+		["03", "Land a Job & Climb", "Open Career → Open Jobs to apply for roles you qualify for (Barista is open on Day 1). Switch to Train Skills to unlock higher-paying careers."],
+		["04", "Build Your Empire", "Buy ventures in Empire, hire staff, and upgrade buildings through 5 architectural stages. Collect profits from your Vault anytime — they earn up to 24h offline."],
+		["05", "Automatic Local Save", "Your life auto-saves after every action, every 15 seconds, and whenever you leave the app. Zero accounts or internet needed."],
+	]
+	for item in guide:
+		var row := _card("PanelSunken")
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 14)
+		row.add_child(h)
+		var num := _label(item[0], "H2")
+		num.add_theme_font_size_override("font_size", 36)
+		num.add_theme_color_override("font_color", UITheme.GOLD)
+		num.custom_minimum_size = Vector2(52, 0)
+		h.add_child(num)
+		var v := _vbox(3)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		v.add_child(_label(item[1], "H3"))
+		v.add_child(_wrapped(item[2], 19, UITheme.MUTED))
+		body.add_child(row)
 
 
 func _toggle_row(label_text: String, key: String, value: bool) -> Control:
@@ -2830,14 +3083,18 @@ func _modal_shell(title_text: String, subtitle: String = "", content_height: int
 	scroll.custom_minimum_size = Vector2(mini(620, vp_w - safe_l - safe_r - 48), content_height)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.scroll_deadzone = 12
 	outer.add_child(scroll)
 	_active_modal_scroll = scroll
 
 	var content_box := VBoxContainer.new()
 	content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content_box.add_theme_constant_override("separation", 14)
+	content_box.child_entered_tree.connect(_make_scrollable)
 	scroll.add_child(content_box)
 	_active_modal_content = content_box
+	call_deferred("_make_scrollable", content_box)
 
 	if allow_close:
 		var close := _button("Close", "GhostButton", 74)
@@ -3446,6 +3703,18 @@ func _set_mouse_ignore_recursive(node: Node) -> void:
 		_set_mouse_ignore_recursive(child)
 
 
+func _make_scrollable(node: Node) -> void:
+	## Ensures touch drags inside any ScrollContainer pass cleanly to the ScrollContainer
+	## while Buttons and LineEdits still receive taps cleanly (via scroll_deadzone).
+	if node is BaseButton or node is LineEdit:
+		node.mouse_filter = Control.MOUSE_FILTER_PASS
+		return
+	if node is Control:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in node.get_children():
+		_make_scrollable(child)
+
+
 func _clear(node: Node) -> void:
 	for child in node.get_children():
 		node.remove_child(child)
@@ -3495,13 +3764,152 @@ func _flush_pending_modals() -> void:
 		_show_event(view)
 
 
+func _capture_hud_snapshot() -> void:
+	if game == null or game.state == null:
+		return
+	var run := game.state.run()
+	_snap_cash_paise = int(run.get("cash_paise", 0))
+	_snap_energy_milli = int(run.get("energy_milli", 0))
+	_snap_day = game.get_life_days()
+	_snap_xp = int(run.get("career", {}).get("career_xp", 0))
+	_snap_attrs = run.get("attributes", {}).duplicate(true)
+	_snap_skills = run.get("skills", {}).duplicate(true)
+
+
+func _emit_action_deltas() -> void:
+	if game == null or game.state == null or _fx_layer == null:
+		return
+	if _snap_cash_paise < 0:
+		_capture_hud_snapshot()
+		return
+	var run := game.state.run()
+	var cash_now := int(run.get("cash_paise", 0))
+	var en_now := int(run.get("energy_milli", 0))
+	var day_now := game.get_life_days()
+	var xp_now := int(run.get("career", {}).get("career_xp", 0))
+
+	var cash_diff := cash_now - _snap_cash_paise
+	var en_diff := en_now - _snap_energy_milli
+	var day_diff := day_now - _snap_day
+	var xp_diff := xp_now - _snap_xp
+
+	var vp := get_viewport_rect().size
+	var left_x := 36.0
+	var right_x := maxf(240.0, vp.x * 0.50)
+	var base_y := 136.0
+
+	var left_stack := 0
+	var right_stack := 0
+
+	if cash_diff != 0:
+		var sign_str := "+" if cash_diff > 0 else "-"
+		var c := UITheme.ACCENT if cash_diff > 0 else UITheme.CORAL
+		_spawn_floating_pill(sign_str + _money(abs(cash_diff)), c, Vector2(left_x, base_y + left_stack * 42.0))
+		left_stack += 1
+		if _header_cash != null:
+			_pulse_control(_header_cash, 1.10)
+
+	if day_diff > 0:
+		_spawn_floating_pill("Day %d  ·  Rested" % (day_now + 1), UITheme.GOLD_BRIGHT, Vector2(left_x, base_y + left_stack * 42.0))
+		left_stack += 1
+		if _header_age != null:
+			_pulse_control(_header_age, 1.08)
+
+	if en_diff != 0:
+		var en_sign := "+" if en_diff > 0 else "-"
+		var en_col := UITheme.ACCENT if en_diff > 0 else UITheme.GOLD
+		_spawn_floating_pill("%s%s EN" % [en_sign, Money.compact_energy(abs(en_diff))], en_col, Vector2(right_x, base_y + right_stack * 42.0))
+		right_stack += 1
+		if _header_energy_box != null:
+			_pulse_control(_header_energy_box, 1.06)
+
+	if xp_diff > 0:
+		_spawn_floating_pill("+%d Career XP" % xp_diff, UITheme.BLUE, Vector2(right_x, base_y + right_stack * 42.0))
+		right_stack += 1
+
+	var attrs_now: Dictionary = run.get("attributes", {})
+	for key in attrs_now:
+		var diff := int(attrs_now[key]) - int(_snap_attrs.get(key, 0))
+		if diff != 0 and left_stack < 4:
+			var a_col := UITheme.ACCENT if diff > 0 else UITheme.CORAL
+			_spawn_floating_pill("%s%d %s" % ["+" if diff > 0 else "", diff, _pretty(str(key))], a_col, Vector2(left_x, base_y + left_stack * 42.0))
+			left_stack += 1
+
+	var skills_now: Dictionary = run.get("skills", {})
+	for key in skills_now:
+		var diff := int(skills_now[key]) - int(_snap_skills.get(key, 0))
+		if diff > 0 and right_stack < 4:
+			_spawn_floating_pill("+%d %s" % [diff, _pretty(str(key))], UITheme.PURPLE, Vector2(right_x, base_y + right_stack * 42.0))
+			right_stack += 1
+
+	_capture_hud_snapshot()
+
+
+func _spawn_floating_pill(text: String, color: Color, pos: Vector2) -> void:
+	if _fx_layer == null:
+		return
+	var pill := PanelContainer.new()
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_theme_stylebox_override("panel", UITheme._pill(Color(0.08, 0.07, 0.13, 0.92), Color(color.r, color.g, color.b, 0.72), 18, 14, 6))
+	var lbl := _label(text, "MonoSmall")
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.add_theme_color_override("font_color", color)
+	pill.add_child(lbl)
+	pill.position = pos
+	_fx_layer.add_child(pill)
+
+	if bool(game.state.meta().get("reduced_motion", false)):
+		get_tree().create_timer(1.1).timeout.connect(pill.queue_free)
+		return
+	pill.modulate = Color(1, 1, 1, 0)
+	var t := create_tween()
+	t.set_parallel(true)
+	t.tween_property(pill, "modulate", Color.WHITE, 0.14)
+	t.tween_property(pill, "position:y", pos.y - 46.0, 1.05).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.chain().tween_property(pill, "modulate", Color(1, 1, 1, 0), 0.25)
+	t.chain().tween_callback(pill.queue_free)
+
+
+func _pulse_control(ctrl: Control, peak: float = 1.08) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	if bool(game.state.meta().get("reduced_motion", false)):
+		return
+	ctrl.pivot_offset = ctrl.size * 0.5
+	var t := create_tween()
+	t.tween_property(ctrl, "scale", Vector2(peak, peak), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_property(ctrl, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+
+func _shake_control(ctrl: Control) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
+	if bool(game.state.meta().get("reduced_motion", false)):
+		return
+	var orig_x := ctrl.position.x
+	var t := create_tween()
+	t.tween_property(ctrl, "position:x", orig_x - 8.0, 0.05)
+	t.tween_property(ctrl, "position:x", orig_x + 8.0, 0.06)
+	t.tween_property(ctrl, "position:x", orig_x - 4.0, 0.05)
+	t.tween_property(ctrl, "position:x", orig_x, 0.05)
+
+
 func _after_result(result: Dictionary, sound: String = "success") -> void:
 	if result.get("ok", false):
 		Sfx.play(sound)
 		Sfx.haptic(16)
+		_emit_action_deltas()
 	else:
 		Sfx.play("error")
-		_show_toast(str(result.get("message", "Action unavailable.")), "error")
+		var msg := str(result.get("message", "Action unavailable."))
+		if msg.to_lower().find("energy") != -1:
+			msg = "Low energy — tap Next Day to rest & recharge!"
+			_shake_control(_header_energy_box)
+			if _next_day_btn != null and is_instance_valid(_next_day_btn):
+				_pulse_control(_next_day_btn, 1.05)
+		_show_toast(msg, "error")
+		_capture_hud_snapshot()
 	if _shell_root != null and _shell_root.visible:
 		_refresh_header()
 		_refresh_nav()

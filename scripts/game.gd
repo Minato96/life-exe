@@ -55,12 +55,12 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	# Application lifecycle. Save eagerly on any background/close transition.
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	# Application lifecycle. Save eagerly on any Android/desktop background, back, or close transition.
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if session_active:
 			_paused = true
 			save_now()
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		if session_active and _paused:
 			_paused = false
 			resume_from_background()
@@ -80,6 +80,26 @@ func get_content() -> ContentDB:
 
 func has_save() -> bool:
 	return save_manager.has_save()
+
+
+func get_save_preview() -> Dictionary:
+	if not save_manager.has_save():
+		return {}
+	var loaded := save_manager.load_state()
+	if not loaded.get("ok", false):
+		return {}
+	var s: GameState = loaded["state"]
+	var run := s.run()
+	var sim_sec := int(s.world().get("sim_seconds", 0))
+	var days := sim_sec / SimulationEngine.DAY_SECONDS
+	var start_age := int(content.balance.get("starting_age", 18))
+	return {
+		"name": str(run.get("name", "Alex")),
+		"age": "%dy %dm" % [start_age + days / 365, (days % 365) / 30],
+		"day": days + 1,
+		"cash_paise": int(run.get("cash_paise", 0)),
+		"currency": str(s.meta().get("currency", "INR")),
+	}
 
 
 func has_active_session() -> bool:
@@ -165,6 +185,10 @@ func save_now() -> bool:
 
 func perform_action(action_id: String) -> Dictionary:
 	return _run_intent(func(): return simulation.perform_action(action_id, now_unix()))
+
+
+func next_day() -> Dictionary:
+	return _run_intent(func(): return simulation.advance_day(now_unix()))
 
 
 func work_shift() -> Dictionary:

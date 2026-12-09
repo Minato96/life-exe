@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_currency_and_offline_event()
 	_test_goal_reset()
 	_test_bounded_ledger()
+	_test_advance_day()
 	print("")
 	if failed == 0:
 		print("RESULT: PASS — %d checks passed" % passed)
@@ -443,6 +444,25 @@ func _test_bounded_ledger() -> void:
 		econ.earn_cash(state, 100, "bounded test")
 	_check(state.meta()["ledger"].size() <= EconomyService.LEDGER_LIMIT, "ledger is bounded")
 	_check(state.run()["feed"].size() <= SimulationEngine.MAX_FEED, "feed is bounded")
+
+
+func _test_advance_day() -> void:
+	var t := _new_engine()
+	var econ: EconomyService = t["econ"]
+	var sim: SimulationEngine = t["sim"]
+	var state: GameState = t["state"]
+	state.run()["cash_paise"] = 5000000
+	econ.buy_business(state, "freelance_agency")
+	state.run()["energy_milli"] = 5000
+	state.run()["pending_income_paise"] = 0
+	var day_before := int(state.world().get("sim_seconds", 0)) / SimulationEngine.DAY_SECONDS
+	var res := sim.advance_day(now_base)
+	_check(bool(res.get("ok", false)), "advance_day succeeds")
+	var day_after := int(state.world().get("sim_seconds", 0)) / SimulationEngine.DAY_SECONDS
+	_check(day_after == day_before + 1, "advance_day increments simulated day by 1")
+	_check(int(state.run().get("energy_milli", 0)) > 50000, "advance_day restores significant energy")
+	_check(econ.pending(state) > 0, "advance_day accrues 1 day of passive business income")
+	_check(not state.run().get("feed", []).is_empty(), "advance_day logs a chronicle entry")
 
 
 func _clean_test_dir() -> void:

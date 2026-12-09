@@ -185,7 +185,7 @@ static func build(space_font: Font, plex_font: Font, serif_font: Font = null) ->
 		theme.set_color("font_color", variation, ACCENT_DARK)
 		theme.set_color("font_hover_color", variation, ACCENT_DARK)
 		theme.set_color("font_pressed_color", variation, ACCENT_DARK)
-		theme.set_color("font_disabled_color", variation, Color("#66563D"))
+		theme.set_color("font_disabled_color", variation, Color("#8E869E"))
 
 	# Sleek pill progress meters (no harsh borders)
 	theme.set_stylebox("background", "ProgressBar", _surface(Color(1, 1, 1, 0.08), Color(0, 0, 0, 0), 99, 0, 0, 0))
@@ -243,7 +243,7 @@ static func _tactile_button(theme: Theme, variation: String, normal: Color, hove
 	var n_sb := _button_sb(normal, lip if has_lip else HAIRLINE, 18, 18, 3 if has_lip else 1, 6 if has_lip else 0)
 	var h_sb := _button_sb(hover, lip.lightened(0.08) if has_lip else HAIRLINE_GOLD, 18, 18, 3 if has_lip else 1, 8 if has_lip else 0)
 	var p_sb := _button_sb(pressed, lip if has_lip else HAIRLINE, 18, 18, 1, 2)
-	var d_sb := _button_sb(Color(normal.r * 0.45 + 0.08, normal.g * 0.45 + 0.07, normal.b * 0.45 + 0.10, 0.65), Color(1, 1, 1, 0.05), 18, 18, 1, 0)
+	var d_sb := _button_sb(Color("#242030"), Color(1, 1, 1, 0.08), 18, 18, 1, 0)
 	theme.set_stylebox("normal", type_name, n_sb)
 	theme.set_stylebox("hover", type_name, h_sb)
 	theme.set_stylebox("pressed", type_name, p_sb)

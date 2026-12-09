@@ -337,6 +337,60 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 	return summary
 
 
+func advance_day(now_unix: int) -> Dictionary:
+	## Active player-triggered "Next Day / Rest" step (BitLife-style day loop).
+	## Advances the simulation by 1 full game day, restores overnight energy,
+	## accrues 1 day of passive business/property/savings returns, and may spark a life event.
+	if state == null:
+		return {"ok": false, "message": "No active life.", "event": {}, "achievements": [], "goals": []}
+	ensure_defaults(state)
+	_ensure_goal_period(state, now_unix)
+	if not state.world().get("pending_event", {}).is_empty():
+		return {"ok": false, "message": "Resolve the active life event first.", "event": {}, "achievements": [], "goals": []}
+
+	var world := state.world()
+	var run := state.run()
+	var clock := state.clock()
+	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + DAY_SECONDS
+	clock["last_tick_unix"] = now_unix
+
+	var old_energy := int(run.get("energy_milli", 0))
+	var max_e := max_energy_milli(state)
+	var rest_gain := maxi(50000, max_e * 65 / 100)
+	run["energy_milli"] = mini(max_e, old_energy + rest_gain)
+	var energy_gained := int(run["energy_milli"]) - old_energy
+
+	var passive := economy.accrue_passive(state, DAY_SECONDS)
+	var net_passive := int(passive.get("net", 0))
+	var delayed_notes := _process_delayed_effects(state)
+
+	var event_view := {}
+	if int(world.get("event_cooldown", 0)) > 0:
+		world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
+	if world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
+		var ev := _roll_event()
+		if not ev.is_empty():
+			event_view = pending_event_view()
+
+	var achievements := _evaluate_achievements(state)
+	var goals: Array = []
+	var day_num := life_days() + 1
+	var msg := "Day %d (Age %s) — Rested overnight (+%d energy)." % [day_num, age_string(), energy_gained / 1000]
+	if net_passive > 0:
+		msg = "Day %d (Age %s) — Rested overnight (+%d EN). Passive income accrued to vault." % [day_num, age_string(), energy_gained / 1000]
+	_feed(msg, "system")
+	return {
+		"ok": true,
+		"message": msg,
+		"energy_gained_milli": energy_gained,
+		"net_pending_paise": net_passive,
+		"delayed_notes": delayed_notes,
+		"event": event_view,
+		"achievements": achievements,
+		"goals": goals,
+	}
+
+
 func life_days() -> int:
 	return int(state.world().get("sim_seconds", 0)) / DAY_SECONDS
 
