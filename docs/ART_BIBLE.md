@@ -105,14 +105,17 @@ and a low ambient Am7–Fmaj7–Cmaj7–G6 loop. Ambient volume is deliberately 
 ## Asset-first isometric overhaul (Empire screen)
 The Empire screen is now built around **Kenney CC0 isometric assets** rather
 than boxes with numbers:
-- Each business is a 960×640 isometric scene composed from a Kenney building,
-  city ground, vehicle, toon staff and an original sky, platform, road, signage,
-  desks and lighting. Every business has five visual tiers: L1/L3/L5 enlarge the
-  premises; L2/L4 add signage, facilities, staff, vehicles and street life.
-- Business cards are split into a full-bleed illustrated scene and a separate
-  brass-dark information plaque. No text floats over the scene. The art keeps an
-  ornate gold frame, while the plaque carries the serif name, operating status,
-  net profit, growth pips, staff portraits and Manage action.
+- **Freelance Agency (approved benchmark direction):** one complete licensed
+  isometric home-office illustration (Pixabay Content License, Vilkasss), not an
+  assembled city block. It shows a whole room, desk, laptop, shelves, window,
+  plants and a seated person; no roads, cars or floating props. The same
+  illustration is framed as a dark letterboxed card asset.
+- Retail/Startup still use earlier Kenney compositions and are **pending
+  replacement** with complete illustrations in the same card format.
+- Business cards are split into an illustrated scene and a separate brass-dark
+  information plaque. No text floats over the scene. The Agency scene uses a
+  complete illustration centered on a dark field; the plaque carries the serif
+  name, level medal, daily profit, staff stack and full-width Manage action.
 - The detail sheet (Business HQ) uses the same illustration, a visual "next
   evolution" thumbnail when the upgrade changes building tier, and employee
   portraits cropped from Kenney Toon Characters 1.

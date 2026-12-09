@@ -48,13 +48,12 @@ Three types: Freelance Agency, Retail Store, Software Startup.
 - Up to 3 employees per business; wages are real daily costs.
 - Reputation scales demand (revenue), not costs.
 - Passive net profit accrues in a pending vault; collecting is explicit.
-- Each business is represented by a full-bleed isometric scene with five visual
-  tiers. L1/L3/L5 use larger building forms; L2/L4 add facilities, signage,
-  staff, vehicles and street life. The Empire screen is asset-first: a business
-  is an object you own, not a row of numbers. Every piece of text lives on a
-  separate brass-dark plaque below the scene, never on top of the artwork.
-  Detailed P&L and staffing live in a Business HQ sheet with employee portraits
-  and next-evolution previews.
+- The Freelance Agency card uses one complete licensed isometric home-office
+  illustration, framed as a single scene. It is not assembled from roads, cars,
+  floats or unrelated props. Business name, level, profit, staff and Manage live
+  on a separate plaque below the art, never over it. Retail/Startup are pending
+  replacement with the same complete-illustration treatment; their current
+  compositions are prototypes only.
 
 ## Wealth
 - Savings with an 8% annual rate, credited on simulated-day boundaries.

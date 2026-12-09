@@ -5,7 +5,8 @@ Machine-readable: `docs/studio/asset-manifest.json`.
 
 | Family | Count | Format | Source/licence | Status |
 |---|---:|---|---|---|
-| Business scenes | 15 (3 × 5 tiers) | 960x640 WebP | Kenney CC0 sprites + original composition | technical pass; visual review pending |
+| Freelance Agency illustration | 1 source + 5 card framings | 960x640 WebP | Pixabay Content License, Vilkasss | complete illustration; visual review pending |
+| Retail/Startup scenes | 10 prototypes | 960x640 WebP | Kenney CC0 prototypes | pending complete-illustration replacement |
 | Employee portraits | 4 | 320x320 WebP | Kenney Toon Characters 1 CC0 crops | pass |
 | Ornate card frame | 1 | 192x192 PNG alpha | original | pass |
 | Editorial illustrations | 48 | WebP | original generated art | pass |

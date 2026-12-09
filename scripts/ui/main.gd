@@ -112,7 +112,7 @@ const EMPLOYEE_PORTRAITS := {
 	"senior_engineer": "res://assets/kenney/portraits/portrait_03.webp",
 	"customer_success": "res://assets/kenney/portraits/portrait_04.webp",
 }
-const FRAME_ORNATE := preload("res://assets/ui/frame_ornate.png")
+const FRAME_ORNATE := preload("res://assets/ui/frame_brass.png")
 const ROUNDED_ART_SHADER := """
 shader_type canvas_item;
 uniform float radius = 22.0;
@@ -141,12 +141,13 @@ var _toast_layer: Control
 var _toast_box: VBoxContainer
 
 var _header_cash: Label
-var _header_net: Label
 var _header_age: Label
 var _header_energy: ProgressBar
 var _header_energy_label: Label
-var _header_pending: Label
-var _header_name: Label
+var _crest_vault_label: Label
+var _crest_passive_label: Label
+var _crest_collect: Button
+var _modal_prev_focus: Control
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 var _nav_buttons: Dictionary = {}
@@ -316,6 +317,7 @@ func _fatal(message: String) -> void:
 
 func _connect_game() -> void:
 	game.state_changed.connect(_on_state_changed)
+	game.tick_changed.connect(_on_tick_changed)
 	game.offline_settled.connect(_on_offline_settled)
 	game.event_opened.connect(_on_event_opened)
 	game.achievement_unlocked.connect(_on_achievement_unlocked)
@@ -332,6 +334,22 @@ func _on_state_changed() -> void:
 	if not _modal_open:
 		_refresh_tab()
 	Sfx.music_enabled(bool(game.state.meta().get("music", true)))
+
+
+func _on_tick_changed() -> void:
+	# The 1 Hz simulation tick must not rebuild the current tab: a rebuild drops
+	# scroll offset, focus and the node under an active drag. Only live labels
+	# (cash, energy, vault/collect) update in place.
+	_refresh_header()
+	if _active_tab == "business" and _crest_vault_label != null and is_instance_valid(_crest_vault_label):
+		var state: GameState = game.state
+		var currency := str(state.meta().get("currency", "INR"))
+		var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
+		var pending := game.economy.pending(state)
+		_crest_vault_label.text = Money.format(pending, currency, rates)
+		_crest_passive_label.text = Money.format(game.economy.passive_per_day(state), currency, rates)
+		if _crest_collect != null and is_instance_valid(_crest_collect):
+			_crest_collect.disabled = pending <= 0
 
 
 func _on_offline_settled(payload: Dictionary) -> void:
@@ -577,6 +595,8 @@ func _show_game_shell() -> void:
 		_title_layer.visible = false
 	if _shell_root == null:
 		_build_shell()
+	_apply_safe_area()
+	get_viewport().size_changed.connect(_apply_safe_area)
 	_shell_root.visible = true
 	_refresh_header()
 	_refresh_nav()
@@ -584,6 +604,30 @@ func _show_game_shell() -> void:
 	Sfx.music_enabled(bool(game.state.meta().get("music", true)))
 	if not bool(game.state.world().get("tutorial_seen", false)):
 		_show_tutorial()
+
+
+func _apply_safe_area() -> void:
+	if _shell_safe == null:
+		return
+	var left := 16
+	var right := 16
+	var top := 20
+	var bottom := 28
+	if OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		var win := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+		if win.size.x > 0 and win.size.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+			var vp := get_viewport_rect().size
+			var sx := vp.x / float(win.size.x)
+			var sy := vp.y / float(win.size.y)
+			left = maxi(left, int((safe.position.x - win.position.x) * sx))
+			top = maxi(top, int((safe.position.y - win.position.y) * sy))
+			right = maxi(right, int((win.end.x - safe.end.x) * sx))
+			bottom = maxi(bottom, int((win.end.y - safe.end.y) * sy))
+	_shell_safe.add_theme_constant_override("margin_left", left)
+	_shell_safe.add_theme_constant_override("margin_right", right)
+	_shell_safe.add_theme_constant_override("margin_top", top)
+	_shell_safe.add_theme_constant_override("margin_bottom", bottom)
 
 
 func _build_shell() -> void:
@@ -625,71 +669,65 @@ func _build_shell() -> void:
 
 
 func _build_header() -> Control:
+	# Compact persistent status strip. NET WORTH/name/PEND move out of the pinned
+	# chrome so the Empire scene is not competing with a second dashboard.
 	var panel := PanelContainer.new()
 	panel.theme_type_variation = "Card"
-	panel.custom_minimum_size = Vector2(0, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	panel.add_child(v)
-
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	v.add_child(top)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	panel.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	margin.add_child(row)
+	var ident := _vbox(2)
+	ident.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(ident)
+	var brand := HBoxContainer.new()
+	brand.add_theme_constant_override("separation", 7)
+	ident.add_child(brand)
 	var tiny_logo := _label("LIFE.EXE", "MonoSmall")
+	tiny_logo.add_theme_font_size_override("font_size", 16)
 	tiny_logo.add_theme_color_override("font_color", UITheme.ACCENT)
-	top.add_child(tiny_logo)
-	var dot := _label("//", "Tiny")
-	top.add_child(dot)
+	brand.add_child(tiny_logo)
+	brand.add_child(_label("//", "Tiny"))
 	_header_age = _label("", "MonoSmall")
-	top.add_child(_header_age)
-	var top_spacer := Control.new()
-	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(top_spacer)
-	var settings_btn := _button("SET", "GhostButton", 62)
-	settings_btn.custom_minimum_size = Vector2(88, 88)
-	settings_btn.add_theme_font_size_override("font_size", 17)
-	settings_btn.pressed.connect(_open_settings)
-	top.add_child(settings_btn)
-
-	var cash_row := HBoxContainer.new()
-	cash_row.add_theme_constant_override("separation", 22)
-	v.add_child(cash_row)
-	var cash_box := VBoxContainer.new()
-	cash_box.add_theme_constant_override("separation", -6)
-	cash_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cash_row.add_child(cash_box)
-	cash_box.add_child(_label("CASH", "Tiny"))
-	_header_cash = _label("₹0", "Cash")
-	cash_box.add_child(_header_cash)
-	var nw_box := VBoxContainer.new()
-	nw_box.add_theme_constant_override("separation", -2)
-	nw_box.alignment = BoxContainer.ALIGNMENT_END
-	cash_row.add_child(nw_box)
-	nw_box.add_child(_label("NET WORTH", "Tiny"))
-	_header_net = _label("₹0", "Mono")
-	_header_net.add_theme_color_override("font_color", UITheme.MUTED)
-	nw_box.add_child(_header_net)
-	_header_name = _label("", "Tiny")
-	_header_name.add_theme_color_override("font_color", UITheme.DIM)
-	nw_box.add_child(_header_name)
-	_header_pending = _label("", "Tiny")
-	_header_pending.add_theme_color_override("font_color", UITheme.GOLD)
-	_header_pending.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	nw_box.add_child(_header_pending)
-
-	var energy_row := HBoxContainer.new()
-	energy_row.add_theme_constant_override("separation", 12)
-	v.add_child(energy_row)
-	var energy_icon := _icon("coffee", 28)
-	energy_row.add_child(energy_icon)
+	_header_age.add_theme_font_size_override("font_size", 16)
+	brand.add_child(_header_age)
+	var cash_line := HBoxContainer.new()
+	cash_line.add_theme_constant_override("separation", 8)
+	ident.add_child(cash_line)
+	var cash_label := _label("CASH", "Tiny")
+	cash_label.size_flags_vertical = Control.SIZE_SHRINK_END
+	cash_line.add_child(cash_label)
+	_header_cash = _label("₹0", "H2")
+	_header_cash.add_theme_font_size_override("font_size", 38)
+	_header_cash.add_theme_color_override("font_color", UITheme.ACCENT)
+	cash_line.add_child(_header_cash)
+	var energy_box := _vbox(2)
+	energy_box.custom_minimum_size = Vector2(150, 0)
+	row.add_child(energy_box)
+	var energy_top := HBoxContainer.new()
+	energy_top.add_theme_constant_override("separation", 7)
+	energy_box.add_child(energy_top)
+	energy_top.add_child(_icon("coffee", 22))
+	energy_top.add_child(_label("ENERGY", "Tiny"))
+	var energy_spacer := Control.new()
+	energy_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	energy_top.add_child(energy_spacer)
+	_header_energy_label = _label("100 / 100", "MonoSmall")
+	energy_top.add_child(_header_energy_label)
 	_header_energy = _bar(0, 100, "EnergyBar", 12)
 	_header_energy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_header_energy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	energy_row.add_child(_header_energy)
-	_header_energy_label = _label("100 / 100", "MonoSmall")
-	_header_energy_label.custom_minimum_size = Vector2(132, 0)
-	_header_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	energy_row.add_child(_header_energy_label)
+	energy_box.add_child(_header_energy)
+	var settings_btn := _button("SET", "GhostButton", 62)
+	settings_btn.custom_minimum_size = Vector2(88, 88)
+	settings_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	settings_btn.add_theme_font_size_override("font_size", 18)
+	settings_btn.pressed.connect(_open_settings)
+	row.add_child(settings_btn)
 	return panel
 
 
@@ -752,20 +790,12 @@ func _refresh_header() -> void:
 	if is_equal_approx(_display_cash_value, 0.0):
 		_display_cash_value = target
 	_update_cash_display(target, currency, rates)
-	_header_net.text = Money.format(int(game.economy.net_worth(state)), currency, rates)
 	_header_age.text = game.get_age_string() + " · D" + str(game.get_life_days() + 1)
-	_header_name.text = str(run.get("name", "Alex"))
 	var max_energy: int = game.max_energy_milli()
 	var energy := int(run.get("energy_milli", 0))
 	_header_energy.max_value = max_energy
 	_header_energy.value = energy
 	_header_energy_label.text = "%s / %s" % [Money.compact_energy(energy), Money.compact_energy(max_energy)]
-	var pending: int = game.economy.pending(state)
-	if pending > 0:
-		_header_pending.text = "PEND " + Money.format(pending, currency, rates)
-		_header_pending.visible = true
-	else:
-		_header_pending.visible = false
 
 
 func _update_cash_display(target: float, currency: String, rates: Dictionary) -> void:
@@ -1398,48 +1428,63 @@ func _build_business_tab() -> void:
 	var currency := str(state.meta().get("currency", "INR"))
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
 	var owned_count := game.economy.owned_business_count(state)
-	var empire_value := 0
-	for biz_state in state.run().get("businesses", {}).values():
-		if bool(biz_state.get("owned", false)):
-			empire_value += int(biz_state.get("book_value_paise", 0))
+
+	# Empire crest: identity + two resources + one action. No hero art here; the
+	# business scene is the hero.
 	var summary := _card("ArtCard")
-	var outer := _vbox(0)
-	summary.add_child(outer)
-	outer.add_child(_art_banner(HERO_ART, 145, "EMPIRE // PORTFOLIO", "Your Empire", "Buildings, staff and cash flow.", "%d / 3 OPERATING" % owned_count, 24.0))
-	var body_margin := MarginContainer.new()
-	body_margin.add_theme_constant_override("margin_left", 18)
-	body_margin.add_theme_constant_override("margin_right", 18)
-	body_margin.add_theme_constant_override("margin_top", 12)
-	body_margin.add_theme_constant_override("margin_bottom", 15)
-	outer.add_child(body_margin)
-	var body := _vbox(9)
-	body_margin.add_child(body)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 16)
+	margin.add_theme_constant_override("margin_right", 16)
+	margin.add_theme_constant_override("margin_top", 14)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	summary.add_child(margin)
+	var body := _vbox(8)
+	margin.add_child(body)
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 10)
+	body.add_child(title_row)
+	var title := _label("Your Empire", "H1")
+	title.add_theme_font_size_override("font_size", 40)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title)
+	var ops := _label("%d OF 3 OPERATING" % owned_count, "MonoSmall")
+	ops.add_theme_color_override("font_color", UITheme.GOLD if owned_count > 0 else UITheme.MUTED)
+	ops.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(ops)
 	var money_row := HBoxContainer.new()
-	money_row.add_theme_constant_override("separation", 10)
+	money_row.add_theme_constant_override("separation", 18)
 	body.add_child(money_row)
 	var pbox := _vbox(0)
 	pbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money_row.add_child(pbox)
 	pbox.add_child(_label("PASSIVE / DAY", "Overline"))
 	var pval := _label(Money.format(game.economy.passive_per_day(state), currency, rates), "H2")
+	pval.add_theme_font_size_override("font_size", 34)
 	pval.add_theme_color_override("font_color", UITheme.ACCENT)
 	pbox.add_child(pval)
+	_crest_passive_label = pval
 	var cbox := _vbox(0)
 	cbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	money_row.add_child(cbox)
 	cbox.add_child(_label("VAULT", "Overline"))
 	var pending := game.economy.pending(state)
 	var pv := _label(Money.format(pending, currency, rates), "H2")
+	pv.add_theme_font_size_override("font_size", 34)
 	pv.add_theme_color_override("font_color", UITheme.GOLD)
 	cbox.add_child(pv)
-	var collect := _button("COLLECT", "GoldButton", 82)
+	_crest_vault_label = pv
+	var collect := _button("COLLECT", "GoldButton", 88)
+	collect.custom_minimum_size = Vector2(210, 88)
+	collect.size_flags_horizontal = Control.SIZE_SHRINK_END
 	collect.disabled = pending <= 0
 	collect.pressed.connect(func(): _after_result(game.collect_pending(), "cash"))
-	cbox.add_child(collect)
-	body.add_child(_label("BOOK VALUE  " + Money.format(empire_value, currency, rates) + "   ·   OPERATIONS  %d / 3" % owned_count, "MonoSmall"))
+	money_row.add_child(collect)
+	_crest_collect = collect
 	_content.add_child(summary)
 
-	_content.add_child(_section_title("YOUR BLOCK", "Tap Manage to upgrade, staff and evolve a business."))
+	var section := _label("YOUR BLOCK", "H2")
+	section.add_theme_font_size_override("font_size", 32)
+	_content.add_child(section)
 	for biz in content.businesses:
 		_content.add_child(_plot_tile(biz, state, currency, rates))
 
@@ -1474,8 +1519,8 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	elif biz_id == "software_startup":
 		accent = UITheme.BLUE
 
-	# A game card: the full-bleed scene owns the top, and a separate brass-dark
-	# plaque owns every piece of text. Nothing floats over the artwork.
+	# Scene + plaque. The scene owns ~two thirds of the card and carries no text;
+	# the plaque carries three information groups and one full-width action.
 	var panel := PanelContainer.new()
 	var card_style := StyleBoxFlat.new()
 	card_style.bg_color = Color("#0A111C")
@@ -1483,7 +1528,8 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	card_style.set_border_width_all(1)
 	card_style.set_corner_radius_all(24)
 	panel.add_theme_stylebox_override("panel", card_style)
-	panel.custom_minimum_size = Vector2(0, 600)
+	var compact := get_viewport_rect().size.y <= 1400.0
+	panel.custom_minimum_size = Vector2(0, 608 if compact else 672)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.clip_contents = true
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1495,23 +1541,20 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	panel.add_child(layout)
 
 	var art := Control.new()
-	art.custom_minimum_size = Vector2(0, 380)
-	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	art.custom_minimum_size = Vector2(0, 376 if compact else 440)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout.add_child(art)
-
 	var image := _rounded_texture(_art(_plot_art_path(biz_id, maxi(level, 1))), 24.0)
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.modulate = Color.WHITE if owned else Color(0.56, 0.66, 0.84, 0.82)
 	art.add_child(image)
-
 	var frame := NinePatchRect.new()
 	frame.texture = FRAME_ORNATE
-	frame.patch_margin_left = 26
-	frame.patch_margin_right = 26
-	frame.patch_margin_top = 26
-	frame.patch_margin_bottom = 26
+	frame.patch_margin_left = 22
+	frame.patch_margin_right = 22
+	frame.patch_margin_top = 22
+	frame.patch_margin_bottom = 22
 	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.modulate = Color(1, 1, 1, 0.86 if owned else 0.42)
@@ -1520,7 +1563,7 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	var footer := PanelContainer.new()
 	var plaque := StyleBoxFlat.new()
 	plaque.bg_color = Color("#0B1320")
-	plaque.border_color = Color(UITheme.GOLD.r, UITheme.GOLD.g, UITheme.GOLD.b, 0.55)
+	plaque.border_color = Color(201, 164, 92, 0.55)
 	plaque.border_width_top = 1
 	plaque.corner_radius_bottom_left = 24
 	plaque.corner_radius_bottom_right = 24
@@ -1529,56 +1572,68 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	layout.add_child(footer)
 
 	var fm := MarginContainer.new()
-	fm.add_theme_constant_override("margin_left", 18)
-	fm.add_theme_constant_override("margin_right", 18)
-	fm.add_theme_constant_override("margin_top", 6)
-	fm.add_theme_constant_override("margin_bottom", 6)
+	fm.add_theme_constant_override("margin_left", 16)
+	fm.add_theme_constant_override("margin_right", 16)
+	fm.add_theme_constant_override("margin_top", 12)
+	fm.add_theme_constant_override("margin_bottom", 14)
 	fm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	footer.add_child(fm)
 	var fv := VBoxContainer.new()
-	fv.add_theme_constant_override("separation", 2)
+	fv.add_theme_constant_override("separation", 8)
 	fv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fm.add_child(fv)
 
+	# Row A: identity and level.
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 10)
+	head.custom_minimum_size = Vector2(0, 44)
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fv.add_child(head)
-	# A small emblem gives the plaque a game object, not a text table.
 	var emblem := PanelContainer.new()
 	var emblem_style := StyleBoxFlat.new()
 	emblem_style.bg_color = Color("#111D2C")
 	emblem_style.border_color = Color(accent.r, accent.g, accent.b, 0.7)
 	emblem_style.set_border_width_all(1)
-	emblem_style.set_corner_radius_all(18)
+	emblem_style.set_corner_radius_all(19)
 	emblem.add_theme_stylebox_override("panel", emblem_style)
 	emblem.custom_minimum_size = Vector2(38, 38)
-	emblem.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(emblem)
 	emblem.add_child(_icon(str(biz.get("icon", "briefcase")), 22))
-	var idbox := _vbox(0)
-	idbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	idbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(idbox)
 	var name_label := _label(str(biz.get("name", biz_id)), "H2")
 	name_label.add_theme_font_size_override("font_size", 34)
-	idbox.add_child(name_label)
-	var status := PanelContainer.new()
-	status.theme_type_variation = "Chip" if owned else "ChipMuted"
-	status.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var status_text := ("◆  LV %d" % level) if owned else "AVAILABLE"
-	var status_label := _label(status_text, "Tiny")
-	if owned:
-		status_label.add_theme_color_override("font_color", UITheme.GOLD)
-	status.add_child(status_label)
-	head.add_child(status)
+	name_label.add_theme_color_override("font_color", UITheme.IVORY)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_child(name_label)
+	var medal := PanelContainer.new()
+	var medal_style := StyleBoxFlat.new()
+	medal_style.bg_color = Color("#111D2C")
+	medal_style.border_color = Color(201, 164, 92, 0.85)
+	medal_style.set_border_width_all(1)
+	medal_style.set_corner_radius_all(17)
+	medal_style.content_margin_left = 8
+	medal_style.content_margin_right = 8
+	medal.add_theme_stylebox_override("panel", medal_style)
+	medal.custom_minimum_size = Vector2(88, 34)
+	medal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	medal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var medal_label := _label(("◆  LV %d" % level) if owned else "AVAILABLE", "Tiny")
+	medal_label.add_theme_font_size_override("font_size", 20)
+	medal_label.add_theme_color_override("font_color", UITheme.GOLD if owned else UITheme.MUTED)
+	medal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	medal_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	medal.add_child(medal_label)
+	head.add_child(medal)
 
+	# Row B: resource and team.
 	var money := HBoxContainer.new()
-	money.add_theme_constant_override("separation", 9)
+	money.add_theme_constant_override("separation", 8)
+	money.custom_minimum_size = Vector2(0, 44)
 	money.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fv.add_child(money)
-	# Gold coin emblem; the amount is the resource, not a dashboard label.
 	var coin := PanelContainer.new()
 	var coin_style := StyleBoxFlat.new()
 	coin_style.bg_color = UITheme.GOLD
@@ -1590,16 +1645,17 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	money.add_child(coin)
-	var coin_glyph := _label("₹", "Tiny")
-	coin_glyph.add_theme_color_override("font_color", Color("#071018"))
-	coin_glyph.add_theme_font_size_override("font_size", 17)
-	coin.add_child(coin_glyph)
+	var glyph := _label("₹", "Tiny")
+	glyph.add_theme_color_override("font_color", Color("#071018"))
+	glyph.add_theme_font_size_override("font_size", 17)
+	coin.add_child(glyph)
 	var net_value := _label(Money.format(net, currency, rates), "H2")
 	net_value.add_theme_font_size_override("font_size", 38)
-	net_value.add_theme_color_override("font_color", UITheme.GOLD)
+	net_value.add_theme_color_override("font_color", UITheme.IVORY)
 	net_value.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	money.add_child(net_value)
 	var per_day := _label("/ day" if owned else "projected / day", "Tiny")
+	per_day.add_theme_font_size_override("font_size", 22)
 	per_day.add_theme_color_override("font_color", UITheme.MUTED)
 	per_day.size_flags_vertical = Control.SIZE_SHRINK_END
 	money.add_child(per_day)
@@ -1607,56 +1663,66 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	money.add_child(spacer)
-	var cta := Button.new()
-	cta.text = "MANAGE  →" if owned else "VIEW  →"
-	var gold := StyleBoxFlat.new()
-	gold.bg_color = UITheme.GOLD
-	gold.border_color = Color("#FFE5A8")
-	gold.set_border_width_all(1)
-	gold.set_corner_radius_all(10)
-	gold.content_margin_left = 14
-	gold.content_margin_right = 14
-	gold.content_margin_top = 8
-	gold.content_margin_bottom = 8
-	var gold_hover := gold.duplicate() as StyleBoxFlat
-	gold_hover.bg_color = Color("#FFD77E")
-	var gold_press := gold.duplicate() as StyleBoxFlat
-	gold_press.bg_color = Color("#E8B44F")
-	cta.add_theme_stylebox_override("normal", gold)
-	cta.add_theme_stylebox_override("hover", gold_hover)
-	cta.add_theme_stylebox_override("pressed", gold_press)
-	cta.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	cta.add_theme_font_size_override("font_size", 16)
-	cta.add_theme_color_override("font_color", Color("#08111C"))
-	cta.add_theme_color_override("font_hover_color", Color("#08111C"))
-	cta.add_theme_color_override("font_pressed_color", Color("#08111C"))
-	cta.custom_minimum_size = Vector2(112, 40)
-	cta.size_flags_horizontal = Control.SIZE_SHRINK_END
-	cta.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	cta.focus_mode = Control.FOCUS_ALL
-	_wire_click(cta)
-	cta.pressed.connect(_show_business_hq.bind(biz_id))
-	money.add_child(cta)
-
-	var meta_row := HBoxContainer.new()
-	meta_row.add_theme_constant_override("separation", 8)
-	meta_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fv.add_child(meta_row)
-	meta_row.add_child(_growth_pips(level, 5))
-	var staff_count: int = biz_state.get("employees", []).size() if owned else 0
 	if owned:
-		for emp_id in biz_state.get("employees", []).slice(0, 3):
+		var staff: Array = biz_state.get("employees", [])
+		for emp_id in staff.slice(0, 3):
 			var portrait := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
 			if not portrait.is_empty():
-				meta_row.add_child(_art_thumb(portrait, 28, 28, 14))
-		meta_row.add_child(_label("×%d" % staff_count, "Tiny"))
-	else:
-		meta_row.add_child(_label("NOT OPERATING", "Tiny"))
+				money.add_child(_art_thumb(portrait, 32, 32, 16))
+		var count := _label(str(staff.size()), "Tiny")
+		count.add_theme_font_size_override("font_size", 22)
+		count.add_theme_color_override("font_color", UITheme.MUTED)
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		money.add_child(count)
+
+	# Row C: one full-width action. It is the card's only input target.
+	var cta := Button.new()
+	cta.text = "MANAGE  →" if owned else "VIEW  →"
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = UITheme.GOLD if owned else Color("#111D2C")
+	normal.border_color = Color("#FFE5A8") if owned else Color(UITheme.GOLD.r, UITheme.GOLD.g, UITheme.GOLD.b, 0.9)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(12)
+	normal.content_margin_left = 16
+	normal.content_margin_right = 16
+	normal.content_margin_top = 10
+	normal.content_margin_bottom = 10
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#FFD77E") if owned else Color("#182638")
+	var press := normal.duplicate() as StyleBoxFlat
+	press.bg_color = Color("#E8B44F") if owned else Color("#0F1A28")
+	var focus := StyleBoxFlat.new()
+	focus.bg_color = Color(0, 0, 0, 0)
+	focus.border_color = Color(UITheme.ACCENT.r, UITheme.ACCENT.g, UITheme.ACCENT.b, 0.9)
+	focus.set_border_width_all(2)
+	focus.set_corner_radius_all(13)
+	focus.expand_margin_left = 2
+	focus.expand_margin_right = 2
+	focus.expand_margin_top = 2
+	focus.expand_margin_bottom = 2
+	cta.add_theme_stylebox_override("normal", normal)
+	cta.add_theme_stylebox_override("hover", hover)
+	cta.add_theme_stylebox_override("pressed", press)
+	cta.add_theme_stylebox_override("focus", focus)
+	cta.add_theme_font_size_override("font_size", 26)
+	cta.add_theme_color_override("font_color", Color("#08111C") if owned else UITheme.GOLD)
+	cta.add_theme_color_override("font_hover_color", Color("#08111C") if owned else UITheme.GOLD)
+	cta.add_theme_color_override("font_pressed_color", Color("#08111C") if owned else UITheme.GOLD)
+	cta.custom_minimum_size = Vector2(0, 88)
+	cta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cta.focus_mode = Control.FOCUS_ALL
+	cta.mouse_filter = Control.MOUSE_FILTER_STOP
+	cta.button_down.connect(func():
+		cta.pivot_offset = cta.size * 0.5
+		cta.scale = Vector2(0.98, 0.98)
+	)
+	cta.button_up.connect(func(): cta.scale = Vector2.ONE)
+	_wire_click(cta)
+	cta.pressed.connect(_show_business_hq.bind(biz_id))
+	fv.add_child(cta)
 
 	_set_mouse_ignore_recursive(layout)
-	# The only input target inside the card is its explicit action. Keep the
-	# ancestor chain PASS so taps reach the button while vertical drags still
-	# bubble to the ScrollContainer.
+	# Only the action captures input; ancestors PASS so drags still scroll.
 	for node in [money, fv, fm, footer, layout, panel]:
 		node.mouse_filter = Control.MOUSE_FILTER_PASS
 	cta.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1740,7 +1806,7 @@ func _show_business_hq(biz_id: String) -> void:
 	if level < ups.size():
 		var upgrade: Dictionary = ups[level]
 		var next_level := level + 1
-		var tier_changes := _plot_art_path(biz_id, next_level) != _plot_art_path(biz_id, level)
+		var tier_changes := biz_id != "freelance_agency" and _plot_art_path(biz_id, next_level) != _plot_art_path(biz_id, level)
 		var up_box := PanelContainer.new()
 		up_box.theme_type_variation = "PanelSunken"
 		var uv := _vbox(6)
@@ -2533,6 +2599,10 @@ func _feed_color(kind: String) -> Color:
 
 func _modal_shell(title_text: String, subtitle: String = "", content_height: int = 760, allow_close: bool = true) -> VBoxContainer:
 	_clear(_overlay_layer)
+	_modal_prev_focus = get_viewport().gui_get_focus_owner()
+	if _shell_root != null:
+		_shell_root.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+		_shell_root.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	_overlay_layer.visible = true
 	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
@@ -2575,6 +2645,7 @@ func _modal_shell(title_text: String, subtitle: String = "", content_height: int
 		var close := _button("CLOSE", "GhostButton", 74)
 		close.pressed.connect(_close_modal)
 		outer.add_child(close)
+		close.call_deferred("grab_focus")
 	_modal_open = true
 	return content_box
 
@@ -2583,8 +2654,14 @@ func _close_modal() -> void:
 	_overlay_layer.visible = false
 	_overlay_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clear(_overlay_layer)
+	if _shell_root != null:
+		_shell_root.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_shell_root.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
 	_modal_open = false
 	_modal_kind = ""
+	if _modal_prev_focus != null and is_instance_valid(_modal_prev_focus):
+		_modal_prev_focus.grab_focus()
+	_modal_prev_focus = null
 
 
 func _show_creation(overwrite_warning: bool) -> void:

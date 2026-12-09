@@ -6,9 +6,10 @@ with an asset-first isometric Empire screen, a deterministic economy, versioned
 recoverable saves, a headless regression suite, a verified debug APK, a
 release-configured signed AAB, documentation and a store creative package.
 
-The requested visual correction was addressed on **one screen first**: the Empire
-business screen is now built around acquired/derived scene art and full-bleed
-isometric business objects, not a minimalist dashboard. See
+The requested visual correction was addressed on **one screen first**: the
+Freelance Agency card now uses one complete licensed isometric home-office
+illustration (Pixabay Content License, Vilkasss), framed as a single scene. It
+is not an assembled city environment. See
 `store_listing/screenshots/03_empire.png` and `04_business_hq.png`, captured from
 the Android app.
 
@@ -16,11 +17,11 @@ the Android app.
 | Artifact | Path | Status |
 |---|---|---|
 | Godot project/source | `project.godot`, `scripts/`, `data/`, `scenes/` | complete |
-| Debug APK | `build/android/life-exe-debug.apk` | installed + launched on Android 15 emulator |
+| Debug APK | `build/android/life-exe-debug.apk` | installed + launched at 1080x2400 and 720x1280 |
 | Release AAB | `build/android/life-exe-release.aab` | release-configured, locally signed |
 | Core tests | `tests/test_runner.gd` | 124/124 passing |
 | Ad contract tests | `tests/test_ad_service.gd` | 8/8 passing |
-| Store creative | `store_listing/` | 6 actual Android screenshots, 1024×500 feature graphic, 512 icon, copy |
+| Store creative | `store_listing/` | 7 actual Android screenshots, 1024×500 feature graphic, 512 icon, copy |
 | Documentation | `docs/`, `README.md` | design, architecture, economy, schema, build, testing, privacy, art, performance |
 | Asset provenance | `docs/ASSET_REGISTER.csv`, `assets/ASSETS.md`, `assets/kenney/README.md` | 112 recorded entries |
 
@@ -40,10 +41,10 @@ the Android app.
 
 ## Visual correction: evidence
 Acquired Kenney CC0 isometric buildings, city grounds, vehicles and toon characters;
-composed 15 original 960×640 business scenes (3 businesses × 5 visual tiers);
+acquired one complete licensed Freelance Agency home-office illustration (Pixabay Content License, Vilkasss) and prepared 15 business card images; Retail/Startup remain prototypes pending complete-illustration replacement;
 original ornate frame, employee portrait medallions, street props and five-tier growth;
 The Empire screen presents each business as a large illustrated object with:
-- full-bleed scene, skyline, road, signage, staff at desks, warm interior bloom, cars, props;
+- one complete isometric home-office illustration, no assembled city environment;
 - distinct business identity and tier art;
 - gold frame, layered depth, serif name, growth pips, staff portraits, profit;
 - a Business HQ sheet with the same scene, financial breakdown, upgrade preview art
@@ -62,8 +63,8 @@ used. Provenance and licenses are recorded in `docs/ASSET_REGISTER.csv`.
 - Release AAB: 35 MB, `jarsigner -verify` **jar verified**, self-signed local key.
 - Debug APK: 64 MB, signed debug, both arm64-v8a and x86_64.
 - SHA-256:
-  - APK `41ff363987efe3dca51528d98c06a46f5bd9e9b3d2ddb326628fbc7e7b59adf2`
-  - AAB `19ababb294091a2539300f1837b596faa20f1515e92c7423465f8075f8ec33ac`
+  - APK `e8745e831e68246c3d164fe6292cfad4ec8b321e80bbcadba23ff2b14694e7db`
+  - AAB `2af3d743f127f00a8bd4983b1de0cfc986b0544450719d4048ae15b32895779c`
 - Save verification: 5,307-byte primary + 5,307/5,001-byte backups; survived
   force-stop and relaunch after an offline collect.
 - Store screenshots are actual 1080×2400 Android captures from this build.

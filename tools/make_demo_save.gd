@@ -20,7 +20,7 @@ func _init() -> void:
 	run["work_shifts"] = 18
 	run["upgrade_count"] = 5
 	run["event_count"] = 3
-	run["businesses"]["freelance_agency"] = {"owned": true, "upgrade_level": 4, "employees": ["junior_freelancer", "account_manager", "ops_lead"], "book_value_paise": 5600000, "reputation": 38}
+	run["businesses"]["freelance_agency"] = {"owned": true, "upgrade_level": 1, "employees": ["junior_freelancer"], "book_value_paise": 2500000, "reputation": 12}
 	run["businesses"]["retail_store"] = {"owned": true, "upgrade_level": 2, "employees": ["sales_associate", "inventory_clerk"], "book_value_paise": 4200000, "reputation": 27}
 	run["businesses"]["software_startup"] = {"owned": true, "upgrade_level": 1, "employees": ["junior_engineer"], "book_value_paise": 3100000, "reputation": 14}
 	run["properties"]["city_apartment"] = {"owned": true, "purchase_price_paise": 40000000, "purchased_sim_second": 20 * 86400}

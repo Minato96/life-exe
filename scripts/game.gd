@@ -5,6 +5,7 @@ extends Node
 ## SimulationEngine and all money lives in EconomyService. One GameState is held.
 
 signal state_changed
+signal tick_changed
 signal life_started
 signal offline_settled(payload: Dictionary)
 signal event_opened(view: Dictionary)
@@ -47,7 +48,7 @@ func _process(delta: float) -> void:
 	if _tick_accum >= 1.0:
 		_tick_accum = 0.0
 		tick(now_unix())
-		state_changed.emit()
+		tick_changed.emit()
 	if _autosave_accum >= 15.0:
 		_autosave_accum = 0.0
 		save_now()

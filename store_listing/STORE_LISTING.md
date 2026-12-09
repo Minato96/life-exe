@@ -27,6 +27,7 @@ See `FULL_DESCRIPTION.txt`.
 | Screenshot 2 — Career | `screenshots/02_career.png` | 1080×2400 actual Android capture |
 | Screenshot 3 — Empire | `screenshots/03_empire.png` | 1080×2400 actual Android capture |
 | Screenshot 4 — Business HQ | `screenshots/04_business_hq.png` | 1080×2400 actual Android capture |
+| Screenshot 7 — Empire small | `screenshots/07_empire_720.png` | 720×1280 actual Android capture |
 | Screenshot 5 — Offline return | `screenshots/05_offline_return.png` | 1080×2400 actual Android capture |
 | Screenshot 6 — Title | `screenshots/06_title.png` | 1080×2400 actual Android capture |
 

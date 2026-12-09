@@ -10,9 +10,9 @@ not physical-device benchmarks.
 | App process memory after launch | **162,766 KB PSS**, 261,280 KB RSS |
 | Native heap | 83,512 KB |
 | Java heap | 10,356 KB |
-| Debug APK | **64 MB** (arm64-v8a + x86_64, debug symbols/template) |
+| Debug APK | **65 MB** (arm64-v8a + x86_64, debug symbols/template) |
 | Release AAB | **35 MB** (arm64-v8a) |
-| Save file | **5,307 bytes** after offline collect; two backups (5,307 / 5,001 bytes) |
+| Save file | demo state 4,286 bytes; earlier offline collect 5,307 bytes + backups |
 | Runtime `files/` total | 1.4 MB in the test session |
 | Android permissions | **none** |
 | Reference viewport | 720×1280 portrait; tested 720×1600 and 1080×2400 |
