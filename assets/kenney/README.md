@@ -1,20 +1,28 @@
-# Kenney Isometric Asset Set
+# Kenney Isometric Source Set
 
-Acquired for LIFE.EXE from Kenney (CC0 1.0). Source pages:
+Acquired for LIFE.EXE from Kenney under **CC0 1.0**. Original source pages:
 
-- https://kenney.nl/assets/isometric-buildings
-- https://kenney.nl/assets/isometric-city
-- https://kenney.nl/assets/isometric-vehicles
-- https://kenney.nl/assets/toon-characters-1
+- https://kenney.nl/assets/isometric-tiles-buildings
+- https://kenney.nl/assets/isometric-tiles-city
+- https://kenney.nl/assets/isometric-tiles-landscape
+- https://kenney.nl/assets/isometric-tiles-vehicles (reviewed; not selected)
 
-Downloaded via the community mirror `https://github.com/ETdoFresh/kenney.nl`
-(the original site blocks automated requests). The license text shipped with each
-pack is retained in `licenses/`.
+Source files were downloaded via the community mirror
+`https://github.com/ETdoFresh/kenney.nl` because the main site blocks automated
+requests. The original license texts are retained in
+`assets/kenney/source/*/License.txt`. The mirror was used only as a transport;
+the assets are the official Kenney CC0 packs.
 
-Commercial use: allowed. Attribution: not required, but credited in the asset
-register and this file. Modifications: selected source PNGs were composited into
-business dioramas (`assets/business_plots/`), layered on a custom island/glow,
-and cropped for employee portrait medallions (`assets/kenney/portraits/`).
-The original source PNGs remain unmodified.
+## Runtime use
+`tools/make_business_scenes.py` selects complete building sprites and city/
+landscape props from `assets/kenney/source/`, then composes the fifteen
+camera-locked 960×640 business dioramas. Only the resulting WebP files are
+shipped. `assets/kenney/source/` is excluded from the Android export and is
+covered by `.gdignore`.
 
-License text: http://creativecommons.org/publicdomain/zero/1.0/
+No roads, cars, streetlights or unrelated vehicles are placed on business cards.
+Employee portraits are now initials-based crew badges, so the Toon Characters
+and portrait crops are no longer shipped.
+
+License: CC0 1.0 — commercial use allowed, attribution not required (credited
+here and in the asset register). https://creativecommons.org/publicdomain/zero/1.0/

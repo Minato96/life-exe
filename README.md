@@ -6,7 +6,7 @@ LIFE.EXE is a native Godot 4.7.2 Android-first, single-player life simulation an
 idle empire game. It works entirely offline, uses integer minor units for every
 financial value, and ships with versioned, recoverable local saves.
 
-![Empire screen](store_listing/screenshots/03_empire.png)
+![Empire screen](store_listing/screenshots/04_empire.png)
 
 ## The game
 - Start at 18 with one of four illustrated origins and a randomized, seeded character.

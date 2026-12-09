@@ -37,11 +37,6 @@ const CAREER_ART := {
 	"service": "res://assets/illustrations/careers/career_service.webp",
 	"entrepreneurship": "res://assets/illustrations/careers/career_entrepreneurship.webp",
 }
-const BUSINESS_ART := {
-	"freelance_agency": "res://assets/illustrations/businesses/business_freelance_agency.webp",
-	"retail_store": "res://assets/illustrations/businesses/business_retail_store.webp",
-	"software_startup": "res://assets/illustrations/businesses/business_software_startup.webp",
-}
 const PROPERTY_ART := {
 	"studio": "res://assets/illustrations/properties/property_studio.webp",
 	"city_apartment": "res://assets/illustrations/properties/property_city_apartment.webp",
@@ -99,18 +94,6 @@ const PLOT_ART := {
 	"freelance_agency": "res://assets/business_plots/business_agency_%s.webp",
 	"retail_store": "res://assets/business_plots/business_retail_%s.webp",
 	"software_startup": "res://assets/business_plots/business_startup_%s.webp",
-}
-const EMPLOYEE_PORTRAITS := {
-	"junior_freelancer": "res://assets/kenney/portraits/portrait_01.webp",
-	"account_manager": "res://assets/kenney/portraits/portrait_02.webp",
-	"ops_lead": "res://assets/kenney/portraits/portrait_03.webp",
-	"sales_associate": "res://assets/kenney/portraits/portrait_02.webp",
-	"inventory_clerk": "res://assets/kenney/portraits/portrait_01.webp",
-	"store_supervisor": "res://assets/kenney/portraits/portrait_03.webp",
-	"junior_engineer": "res://assets/kenney/portraits/portrait_01.webp",
-	"product_marketer": "res://assets/kenney/portraits/portrait_04.webp",
-	"senior_engineer": "res://assets/kenney/portraits/portrait_03.webp",
-	"customer_success": "res://assets/kenney/portraits/portrait_04.webp",
 }
 const FRAME_ORNATE := preload("res://assets/ui/frame_brass.png")
 const ROUNDED_ART_SHADER := """
@@ -215,12 +198,16 @@ func _debug_demo() -> void:
 	var skills := {"programming": 58, "communication": 46, "management": 31, "marketing": 24, "finance": 22, "negotiation": 34, "creativity": 28, "leadership": 26}
 	for key in skills:
 		s.run()["skills"][key] = skills[key]
-	s.run()["cash_paise"] = 28000000
+	s.run()["cash_paise"] = 220000000
 	s.run()["career"]["career_xp"] = 150
 	game.take_job("tech_senior")
-	game.buy_business("freelance_agency")
-	game.upgrade_business("freelance_agency")
-	game.hire_employee("freelance_agency", "junior_freelancer")
+	for biz_id in ["freelance_agency", "retail_store", "software_startup"]:
+		game.buy_business(biz_id)
+		game.upgrade_business(biz_id)
+		game.upgrade_business(biz_id)
+		var b: Dictionary = content.business_by_id.get(biz_id, {})
+		for emp_id in b.get("employee_ids", []).slice(0, 2):
+			game.hire_employee(biz_id, str(emp_id))
 	game.relationship_action("meet")
 	for i in 3:
 		s.run()["energy_milli"] = 100000
@@ -230,6 +217,18 @@ func _debug_demo() -> void:
 	game.tick(game.now_unix())
 	s = game.state
 	s.run()["cash_paise"] = maxi(int(s.run().get("cash_paise", 0)), 28000000)
+	for arg in OS.get_cmdline_user_args():
+		if str(arg).begins_with("--tier="):
+			var tier := clampi(int(str(arg).substr(7)), 1, 5)
+			for biz_id in ["freelance_agency", "retail_store", "software_startup"]:
+				var b: Dictionary = content.business_by_id.get(biz_id, {})
+				var bst: Dictionary = s.run().get("businesses", {}).get(biz_id, {})
+				bst["upgrade_level"] = tier
+				bst["owned"] = true
+				var staff: Array = []
+				for emp_id in b.get("employee_ids", []).slice(0, min(3, tier)):
+					staff.append(str(emp_id))
+				bst["employees"] = staff
 	_show_game_shell()
 	if OS.get_cmdline_user_args().has("--clean"):
 		_clear(_toast_box)
@@ -1671,9 +1670,9 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	if owned:
 		var staff: Array = biz_state.get("employees", [])
 		for emp_id in staff.slice(0, 3):
-			var portrait := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
-			if not portrait.is_empty():
-				money.add_child(_art_thumb(portrait, 32, 32, 16))
+			var emp_data: Dictionary = content.employee_by_id.get(str(emp_id), {})
+			if not emp_data.is_empty():
+				money.add_child(_crew_badge(emp_data, 32))
 		var count := _label("×%d" % staff.size(), "Tiny")
 		count.add_theme_font_size_override("font_size", 22)
 		count.add_theme_color_override("font_color", UITheme.MUTED)
@@ -1734,6 +1733,41 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	return panel
 
 
+func _crew_badge(emp: Dictionary, size: int = 32) -> Control:
+	var color := UITheme.ACCENT
+	var icon_name := str(emp.get("icon", "users"))
+	if icon_name == "briefcase":
+		color = UITheme.GOLD
+	elif icon_name == "chart":
+		color = UITheme.BLUE
+	elif icon_name == "home":
+		color = UITheme.PURPLE
+	elif icon_name == "spark":
+		color = UITheme.CORAL
+	var badge := PanelContainer.new()
+	var ring := StyleBoxFlat.new()
+	ring.bg_color = Color("#102033")
+	ring.border_color = Color(color.r, color.g, color.b, 0.9)
+	ring.set_border_width_all(2)
+	ring.set_corner_radius_all(size / 2)
+	badge.add_theme_stylebox_override("panel", ring)
+	badge.custom_minimum_size = Vector2(size, size)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var initials := ""
+	for part in str(emp.get("name", "?")).split(" "):
+		if not part.is_empty():
+			initials += part.substr(0, 1)
+	initials = initials.substr(0, 2).to_upper()
+	var label := _label(initials, "Tiny")
+	label.add_theme_font_size_override("font_size", 17 if size <= 36 else 21)
+	label.add_theme_color_override("font_color", color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge.add_child(label)
+	return badge
+
+
 func _show_business_hq(biz_id: String) -> void:
 	var biz: Dictionary = content.business_by_id.get(biz_id, {})
 	if biz.is_empty():
@@ -1745,7 +1779,17 @@ func _show_business_hq(biz_id: String) -> void:
 	var owned := bool(biz_state.get("owned", false))
 	var level := int(biz_state.get("upgrade_level", 0))
 	var body := _modal_shell(str(biz.get("name", biz_id)), str(biz.get("tagline", "")), 1150)
-	body.add_child(_art_banner(_plot_art_path(biz_id, maxi(level, 1)), 280, "OPERATIONS // " + str(biz.get("name", biz_id)).to_upper(), "", "", ("LV %d / 5" % level) if owned else "FOR SALE", 20.0))
+	body.add_child(_art_banner(_plot_art_path(biz_id, maxi(level, 1)), 290, "", "", "", "", 20.0))
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 10)
+	var status := _label(("OPERATIONS  //  LV %d / 5" % level) if owned else "FOR SALE", "Overline")
+	status.add_theme_color_override("font_color", UITheme.GOLD)
+	status_row.add_child(status)
+	var spacer_status := Control.new()
+	spacer_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_row.add_child(spacer_status)
+	status_row.add_child(_wrapped(str(biz.get("category", "business")).to_upper(), 17, UITheme.MUTED))
+	body.add_child(status_row)
 	body.add_child(_wrapped(str(biz.get("description", "")), 21, UITheme.MUTED))
 
 	var revenue := game.economy.business_revenue_for(biz, biz_state)
@@ -1787,9 +1831,9 @@ func _show_business_hq(biz_id: String) -> void:
 			staff_row.add_child(_label("No staff yet", "Tiny"))
 		else:
 			for emp_id in staff:
-				var p := str(EMPLOYEE_PORTRAITS.get(str(emp_id), ""))
-				if not p.is_empty():
-					staff_row.add_child(_art_thumb(p, 42, 42, 21))
+				var emp_data: Dictionary = content.employee_by_id.get(str(emp_id), {})
+				if not emp_data.is_empty():
+					staff_row.add_child(_crew_badge(emp_data, 42))
 		staff_box.add_child(_label("%d / %d ROLES" % [staff.size(), int(biz.get("max_employees", 0))], "Tiny"))
 	body.add_child(hero)
 
@@ -1811,7 +1855,7 @@ func _show_business_hq(biz_id: String) -> void:
 	if level < ups.size():
 		var upgrade: Dictionary = ups[level]
 		var next_level := level + 1
-		var tier_changes := biz_id != "freelance_agency" and _plot_art_path(biz_id, next_level) != _plot_art_path(biz_id, level)
+		var tier_changes := _plot_art_path(biz_id, next_level) != _plot_art_path(biz_id, level)
 		var up_box := PanelContainer.new()
 		up_box.theme_type_variation = "PanelSunken"
 		var uv := _vbox(6)
@@ -1864,8 +1908,9 @@ func _employee_row(emp: Dictionary, hired: bool, biz_id: String, currency: Strin
 	h.add_theme_constant_override("separation", 8)
 	row.add_child(h)
 	var emp_id := str(emp.get("id", ""))
-	if EMPLOYEE_PORTRAITS.has(emp_id):
-		h.add_child(_art_thumb(str(EMPLOYEE_PORTRAITS[emp_id]), 52, 52, 26))
+	var emp_data: Dictionary = content.employee_by_id.get(str(emp_id), {})
+	if not emp_data.is_empty():
+		h.add_child(_crew_badge(emp_data, 52))
 	var info := _vbox(1)
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(info)
@@ -2394,6 +2439,12 @@ func _button(text: String, variation: String = "", min_height: int = 88) -> Butt
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.focus_mode = Control.FOCUS_ALL
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	btn.button_down.connect(func():
+		btn.pivot_offset = btn.size * 0.5
+		btn.scale = Vector2(0.985, 0.985)
+	)
+	btn.button_up.connect(func(): btn.scale = Vector2.ONE)
+	btn.mouse_exited.connect(func(): btn.scale = Vector2.ONE)
 	_wire_click(btn)
 	return btn
 
@@ -3226,8 +3277,9 @@ func _show_about() -> void:
 	var body := _modal_shell("About LIFE.EXE", "Your life. Your empire. Your legacy.", 760)
 	body.add_child(_para("LIFE.EXE is a single-player life and economic simulation built with Godot 4.7.2 and GDScript. It is designed for Android portrait screens and works entirely offline."))
 	body.add_child(_para("The authoritative simulation uses deterministic seeded randomness and integer paise. There is no LLM in the game loop, no backend, no analytics, no ads, no purchases and no account. Saves stay under the app's local user data."))
-	body.add_child(_section_title("ASSETS & LICENSES", "Every shipped asset is original or OFL-licensed."))
-	body.add_child(_para("Space Grotesk and IBM Plex Mono are used under the SIL Open Font License 1.1. UI icons, app icon, background and audio are original, generated for this project and released CC0. Full provenance is in assets/ASSETS.md."))
+	body.add_child(_section_title("ASSETS & LICENSES", "Open assets, recorded and attributed."))
+	body.add_child(_para("Space Grotesk, Instrument Serif and IBM Plex Mono are used under the SIL Open Font License 1.1. Business dioramas use Kenney Isometric Tiles (CC0 1.0); signage and career key icons are by Delapouite via game-icons.net (CC BY 3.0). UI icons, app icon, background and audio are original CC0 work. Full provenance is in assets/ASSETS.md and docs/ASSET_REGISTER.csv."))
+	body.add_child(_para("Attribution: Delapouite — laptop, briefcase, chart, palette, coffee cup, shop and rocket icons, game-icons.net, CC BY 3.0. Kenney — Isometric Tiles Buildings, City, Landscape and Vehicles, kenney.nl, CC0 1.0."))
 	body.add_child(_section_title("DATA", "What is collected?"))
 	body.add_child(_para("Nothing leaves the device. The save contains only your character name, simulated life state, and settings. No personal data, device identifiers or analytics are collected. You can delete the save at any time in Settings."))
 	body.add_child(_section_title("BUILD", "Development build"))

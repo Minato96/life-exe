@@ -21,20 +21,29 @@ See `FULL_DESCRIPTION.txt`.
 ## Creative assets
 | Asset | File | Specification |
 |---|---|---|
-| App icon | `icon_512.png` | 512×512 PNG, 16-bit RGBA |
-| Feature graphic | `feature_graphic_1024x500.png` | 1024×500, 24-bit PNG, no alpha |
-| Screenshot 1 — Life dashboard | `screenshots/01_life_dashboard.png` | 1080×2400 actual Android capture |
-| Screenshot 2 — Career | `screenshots/02_career.png` | 1080×2400 actual Android capture |
-| Screenshot 3 — Empire | `screenshots/03_empire.png` | 1080×2400 actual Android capture |
-| Screenshot 4 — Business HQ | `screenshots/04_business_hq.png` | 1080×2400 actual Android capture |
-| Screenshot 7 — Empire small | `screenshots/07_empire_720.png` | 720×1280 actual Android capture |
-| Screenshot 8 — HQ small | `screenshots/08_business_hq_720.png` | 720×1280 actual Android capture |
-| Screenshot 5 — Offline return | `screenshots/05_offline_return.png` | 1080×2400 actual Android capture |
-| Screenshot 6 — Title | `screenshots/06_title.png` | 1080×2400 actual Android capture |
+| App icon | `icon_512.png` | 512×512 PNG |
+| Feature graphic | `feature_graphic_1024x500.png` | 1024×500, 24-bit PNG |
+| 01 Title | `screenshots/01_title.png` | 1080×2400 actual |
+| 02 Life dashboard | `screenshots/02_life.png` | 1080×2400 actual |
+| 03 Career | `screenshots/03_career.png` | 1080×2400 actual |
+| 04 Empire | `screenshots/04_empire.png` | 1080×2400 actual |
+| 05 Empire — all three | `screenshots/05_empire_scroll.png` | 1080×2400 actual |
+| 06 Business HQ | `screenshots/06_business_hq.png` | 1080×2400 actual |
+| 07 Offline return | `screenshots/07_offline.png` | 1080×2400 actual |
+| 08 Wealth / property | `screenshots/08_wealth.png` | 1080×2400 actual |
+| 09 People | `screenshots/09_people.png` | 1080×2400 actual |
+| 10 Awards | `screenshots/10_awards.png` | 1080×2400 actual |
+| 11 Empire small | `screenshots/11_empire_720.png` | 720×1280 actual |
+| 12 HQ small | `screenshots/12_hq_720.png` | 720×1280 actual |
+| 13 Career small | `screenshots/13_career_720.png` | 720×1280 actual |
+| 14 Origin setup | `screenshots/14_origin.png` | 720×1280 actual |
+| 15 Event choice | `screenshots/15_event.png` | 1080×2400 game UI capture |
+| 16 New-life confirmation | `screenshots/16_creation.png` | 720×1280 actual |
 
-Raw captures are preserved under `raw_captures/`. Screenshots are unedited
-in-game captures from the debug APK running on the 1080×2400 Android 15
-emulator. They do not fabricate states or features.
+Raw captures remain under `raw_captures/`. The first eight are the store set;
+the rest are QA/evidence. Screenshots are unedited in-game captures; no state or
+feature is fabricated. Screenshot 15 is a real UI/game-state capture from the
+offscreen harness because the demo save had no pending event.
 
 ## Content rating / policy notes
 - No violence, sexual content, gambling, loot boxes, user-generated content,

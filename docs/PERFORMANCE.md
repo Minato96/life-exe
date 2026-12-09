@@ -1,32 +1,28 @@
-# LIFE.EXE — Performance & Size Snapshot
+# LIFE.EXE — Performance & Package Size
 
-Measured on the local Android 15 x86_64 emulator (1080×2400, 2 GB RAM,
-`-gpu guest`, software/near-software rendering). These are verification numbers,
-not physical-device benchmarks.
+Measured on the Fedora 16 GB host, API 35 x86_64 emulator, debug build.
 
 | Metric | Result |
 |---|---|
-| Cold launch (`am start -W`, final debug APK) | **1.221 s** TotalTime / 1.240 s WaitTime |
-| App process memory after launch | **162,766 KB PSS**, 261,280 KB RSS |
-| Native heap | 83,512 KB |
-| Java heap | 10,356 KB |
-| Debug APK | **65 MB** (arm64-v8a + x86_64, debug symbols/template) |
-| Release AAB | **35 MB** (arm64-v8a) |
-| Save file | demo state 4,286 bytes; earlier offline collect 5,307 bytes + backups |
-| Runtime `files/` total | 1.4 MB in the test session |
-| Android permissions | **VIBRATE only** (normal, haptics) |
-| Reference viewport | 720×1280 portrait; tested 720×1600 and 1080×2400 |
-| Simulation tick | 1 Hz; math is not frame-dependent |
-| Offline cap | 24 real hours |
-| Asset payload | isometric plots, portraits, illustrations, fonts, OGG audio, icons |
+| Debug APK | **62 MB** (arm64-v8a + x86_64) |
+| Installed base APK | **62 MB** (`/data/app/.../base.apk`) |
+| Release AAB | **33 MB** (arm64-v8a) |
+| Delivered AAB target | **< 100 MB** (33 MB) |
+| Installed target | **< 150 MB** (62 MB base APK) |
+| Android permissions | **VIBRATE only** (normal; optional haptics) |
+| Core tests | 124/124 |
+| Ad tests | 8/8 |
+| Runtime network | none |
+| Asset payload | 15 business WebPs, 6 career WebPs, 6 avatars, 14 achievement medallions, 9 events, 5 properties, 4 origins, 1 hero; ~1.3 MB WebP |
 
-## Notes
-- The debug APK is large because it contains both Android ABIs and Godot debug
-  runtime; the release AAB is the store artifact.
-- Software rendering on the emulator is slower than a physical GPU. The UI is
-  built from native Control nodes and has no WebView or runtime browser.
-- No network calls exist, so there is no network latency or backend dependency.
-- The 0-byte save files observed once after an interrupted emulator session were
-  not reproducible after a clean load: the final flow wrote a 5,307-byte primary
-  plus backups, survived force-stop/relaunch, and loaded correctly. Backup and
-  corruption tests remain green.
+Peak process-tree RSS:
+
+| Stage | Peak | Duration |
+|---|---|---|
+| Godot import | 823.7 MB | earlier measured |
+| Debug APK build | **943.7 MB** | 13.6 s |
+| Release AAB (Gradle) | **2,132.4 MB** | 26.3 s |
+
+The source Kenney packs and icon sources are excluded from the Android export;
+only the composed WebP results ship. No runtime 3D renderer, network, ads,
+analytics or LLM dependency was added.

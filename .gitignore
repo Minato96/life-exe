@@ -13,3 +13,5 @@ export_presets.local.cfg
 
 android/
 *.translation
+
+__pycache__/
