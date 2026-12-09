@@ -37,7 +37,7 @@ Economy, save schema, testing and the Android pipeline are preserved.
 | Visual audit | `docs/VISUAL_AUDIT.md` + `docs/visual_audit/` | contact sheets + findings |
 | Visual QA | `docs/VISUAL_QA.md` | actual captures, issues, fixes |
 | Store creative | `store_listing/` | 16 actual captures, 1024×500 graphic, 512 icon, copy |
-| Asset provenance | `docs/ASSET_REGISTER.csv`, `assets/ASSETS.md` | 100 recorded entries |
+| Asset provenance | `docs/ASSET_REGISTER.csv`, `assets/ASSETS.md` | 107 recorded entries |
 | Package/performance | `docs/PERFORMANCE.md`, `docs/MEMORY_AND_BUILD_REPORT.md` | measured |
 
 ## Verification
