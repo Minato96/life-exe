@@ -1,26 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
-  <title>LIFE.EXE screen background</title>
-  <desc>Original subtle portrait background: deep navy vertical gradient with a faint dot grid and a soft lime/cyan halo.</desc>
+  <title>LIFE.EXE twilight world backdrop</title>
+  <desc>Warm atmospheric twilight backdrop: deep obsidian-plum sky with gentle amber-dusk horizon glow.</desc>
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0b1226"/>
-      <stop offset="0.6" stop-color="#070c1a"/>
-      <stop offset="1" stop-color="#04070f"/>
+      <stop offset="0" stop-color="#191625"/>
+      <stop offset="0.38" stop-color="#12101A"/>
+      <stop offset="1" stop-color="#0C0B12"/>
     </linearGradient>
-    <radialGradient id="h1" cx="0.28" cy="0.12" r="0.55">
-      <stop offset="0" stop-color="#46d39a" stop-opacity="0.14"/>
-      <stop offset="1" stop-color="#46d39a" stop-opacity="0"/>
+    <radialGradient id="amber_glow" cx="0.72" cy="0.14" r="0.62">
+      <stop offset="0" stop-color="#F2B857" stop-opacity="0.11"/>
+      <stop offset="0.55" stop-color="#C8744A" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#12101A" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="h2" cx="0.82" cy="0.72" r="0.6">
-      <stop offset="0" stop-color="#4f7cff" stop-opacity="0.12"/>
-      <stop offset="1" stop-color="#4f7cff" stop-opacity="0"/>
+    <radialGradient id="dusk_plum" cx="0.18" cy="0.65" r="0.58">
+      <stop offset="0" stop-color="#5A457A" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#0C0B12" stop-opacity="0"/>
     </radialGradient>
-    <pattern id="dots" width="48" height="48" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.6" fill="#8fb4ff" fill-opacity="0.10"/>
-    </pattern>
   </defs>
   <rect width="1080" height="1920" fill="url(#sky)"/>
-  <rect width="1080" height="1920" fill="url(#dots)"/>
-  <rect width="1080" height="1920" fill="url(#h1)"/>
-  <rect width="1080" height="1920" fill="url(#h2)"/>
+  <rect width="1080" height="1920" fill="url(#amber_glow)"/>
+  <rect width="1080" height="1920" fill="url(#dusk_plum)"/>
 </svg>

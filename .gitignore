@@ -15,3 +15,7 @@ android/
 *.translation
 
 __pycache__/
+assets/acquired/commons/
+assets/acquired/openverse/
+assets/acquired/openverse2/
+assets/acquired/unsplash_cc0/
