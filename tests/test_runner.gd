@@ -456,13 +456,25 @@ func _test_advance_day() -> void:
 	state.run()["energy_milli"] = 5000
 	state.run()["pending_income_paise"] = 0
 	var day_before := int(state.world().get("sim_seconds", 0)) / SimulationEngine.DAY_SECONDS
+	var hp_before := int(state.run().get("attributes", {}).get("health", 80))
+	var mood_before := int(state.run().get("attributes", {}).get("happiness", 80))
 	var res := sim.advance_day(now_base)
 	_check(bool(res.get("ok", false)), "advance_day succeeds")
 	var day_after := int(state.world().get("sim_seconds", 0)) / SimulationEngine.DAY_SECONDS
 	_check(day_after == day_before + 1, "advance_day increments simulated day by 1")
 	_check(int(state.run().get("energy_milli", 0)) > 50000, "advance_day restores significant energy")
+	_check(int(state.run().get("attributes", {}).get("health", 80)) < hp_before, "advance_day applies realistic health decay")
+	_check(int(state.run().get("attributes", {}).get("happiness", 80)) < mood_before, "advance_day applies realistic mood decay")
 	_check(econ.pending(state) > 0, "advance_day accrues 1 day of passive business income")
 	_check(not state.run().get("feed", []).is_empty(), "advance_day logs a chronicle entry")
+
+	# Verify breakup works and lets you meet someone new
+	var meet_res := sim.relationship_action("meet", now_base)
+	_check(bool(meet_res.get("ok", false)) and bool(state.run()["relationship"]["active"]), "can meet partner before breakup")
+	var break_res := sim.relationship_action("breakup", now_base)
+	_check(bool(break_res.get("ok", false)) and not bool(state.run()["relationship"]["active"]), "breakup ends active relationship cleanly")
+	var remeet_res := sim.relationship_action("meet", now_base)
+	_check(bool(remeet_res.get("ok", false)) and bool(state.run()["relationship"]["active"]), "can meet someone new after breakup")
 
 
 func _clean_test_dir() -> void:

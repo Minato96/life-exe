@@ -339,8 +339,9 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 
 func advance_day(now_unix: int) -> Dictionary:
 	## Active player-triggered "Next Day / Rest" step (BitLife-style day loop).
-	## Advances the simulation by 1 full game day, restores overnight energy,
-	## accrues 1 day of passive business/property/savings returns, and may spark a life event.
+	## Advances 1 full game day, restores overnight energy, applies realistic daily
+	## living costs & stat decay (health/mood/reputation/relationship tension),
+	## updates momentum streak, accrues passive income, and may spark a life event.
 	if state == null:
 		return {"ok": false, "message": "No active life.", "event": {}, "achievements": [], "goals": []}
 	ensure_defaults(state)
@@ -354,16 +355,65 @@ func advance_day(now_unix: int) -> Dictionary:
 	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + DAY_SECONDS
 	clock["last_tick_unix"] = now_unix
 
+	# 1. Momentum Streak
+	var actions_now := int(run.get("actions_taken", 0))
+	var last_day_actions := int(run.get("last_day_actions", 0))
+	if actions_now > last_day_actions:
+		run["streak_days"] = int(run.get("streak_days", 0)) + 1
+	else:
+		run["streak_days"] = 0
+	run["last_day_actions"] = actions_now
+
+	# 2. Overnight Rest & Burnout Check
 	var old_energy := int(run.get("energy_milli", 0))
 	var max_e := max_energy_milli(state)
+	var overworked := old_energy < 15000 and actions_now > last_day_actions
 	var rest_gain := maxi(50000, max_e * 65 / 100)
 	run["energy_milli"] = mini(max_e, old_energy + rest_gain)
 	var energy_gained := int(run["energy_milli"]) - old_energy
 
+	# 3. Daily Living Costs & Realistic Stat Decay (Real tension!)
+	var day_notes: Array[String] = []
+	var living_cost := 15000 # ₹150/day baseline living cost
+	if economy.cash(state) >= living_cost:
+		economy.spend_cash(state, living_cost, "Daily living expenses")
+	else:
+		_change_attribute(state, "happiness", -3)
+		day_notes.append("Struggled to cover daily expenses (-3 Mood)")
+
+	# Health decay (and burnout penalty if pushed to empty)
+	var health_delta := -1
+	var mood_delta := -2
+	if overworked:
+		health_delta -= 2
+		mood_delta -= 2
+		day_notes.append("Burned out from overworking (-3 Health, -4 Mood)")
+	_change_attribute(state, "health", health_delta)
+
+	# Partner support vs loneliness / neglect
+	var rel: Dictionary = run.get("relationship", {})
+	if bool(rel.get("active", false)):
+		var days_since_rel := life_days() - int(rel.get("last_interaction_day", life_days()))
+		if days_since_rel >= 2:
+			rel["affection"] = clampi(int(rel.get("affection", 0)) - 3, 0, 100)
+			rel["trust"] = clampi(int(rel.get("trust", 0)) - 1, 0, 100)
+			run["relationship"] = rel
+			day_notes.append("%s felt neglected (-3 Affection)" % str(rel.get("name", "Partner")))
+		elif int(rel.get("stage", 0)) >= 2 and int(rel.get("affection", 0)) >= 55:
+			mood_delta += 2
+	_change_attribute(state, "happiness", mood_delta)
+
+	# Reputation fades slowly if unemployed & idle
+	var has_job := not str(run.get("career", {}).get("job_id", "")).is_empty()
+	if not has_job and economy.owned_business_count(state) == 0 and life_days() % 2 == 0:
+		_change_attribute(state, "reputation", -1)
+
+	# 4. Passive Income & Delayed Consequences
 	var passive := economy.accrue_passive(state, DAY_SECONDS)
 	var net_passive := int(passive.get("net", 0))
 	var delayed_notes := _process_delayed_effects(state)
 
+	# 5. Roll for a Life Event (Slot-machine anticipation!)
 	var event_view := {}
 	if int(world.get("event_cooldown", 0)) > 0:
 		world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
@@ -375,15 +425,22 @@ func advance_day(now_unix: int) -> Dictionary:
 	var achievements := _evaluate_achievements(state)
 	var goals: Array = []
 	var day_num := life_days() + 1
-	var msg := "Day %d (Age %s) — Rested overnight (+%d energy)." % [day_num, age_string(), energy_gained / 1000]
+	var streak := int(run.get("streak_days", 0))
+	var msg := "Day %d (Age %s) — Rested (+%d EN)." % [day_num, age_string(), energy_gained / 1000]
+	if streak >= 2:
+		msg += " %d-day streak!" % streak
 	if net_passive > 0:
-		msg = "Day %d (Age %s) — Rested overnight (+%d EN). Passive income accrued to vault." % [day_num, age_string(), energy_gained / 1000]
+		msg += " Vault +%s." % format_inr(net_passive)
+	if not day_notes.is_empty():
+		msg += " " + str(day_notes[0]) + "."
 	_feed(msg, "system")
 	return {
 		"ok": true,
 		"message": msg,
 		"energy_gained_milli": energy_gained,
 		"net_pending_paise": net_passive,
+		"streak_days": streak,
+		"day_notes": day_notes,
 		"delayed_notes": delayed_notes,
 		"event": event_view,
 		"achievements": achievements,
@@ -437,16 +494,19 @@ func perform_action(action_id: String, now_unix: int) -> Dictionary:
 	if cash_cost > 0:
 		economy.spend_cash(state, cash_cost, str(def.get("title", action_id)))
 	var earn := int(def.get("earn_paise", 0))
+	var lucky_break := false
 	if earn > 0:
-		economy.earn_cash(state, earn, str(def.get("title", action_id)))
+		if int(state.run().get("actions_taken", 0)) >= 1 and _roll_lucky_break(14):
+			earn = earn * 2
+			lucky_break = true
+		economy.earn_cash(state, earn, ("Lucky Break: " if lucky_break else "") + str(def.get("title", action_id)))
 	var notes := _apply_effects(state, def.get("effects", {}), str(def.get("title", action_id)))
-	var parts: Array[String] = []
-	if earn > 0:
-		parts.append("Earned " + format_inr(economy.cash(state)) + " total cash")
-	var outcome := _complete_effort(state, now_unix, str(def.get("title", action_id)), {"actions": 1})
+	var feed_label := ("LUCKY BREAK! %s · +%s" % [str(def.get("title", action_id)), format_inr(earn)]) if lucky_break else str(def.get("title", action_id))
+	var outcome := _complete_effort(state, now_unix, feed_label, {"actions": 1})
 	var result := {
 		"ok": true,
-		"message": _build_action_message(def, earn, cash_cost, notes),
+		"lucky_break": lucky_break,
+		"message": ("LUCKY BREAK! " if lucky_break else "") + _build_action_message(def, earn, cash_cost, notes),
 		"event": outcome.get("event", {}),
 		"achievements": outcome.get("achievements", []),
 		"goals": outcome.get("goals", []),
@@ -468,7 +528,13 @@ func work_shift(now_unix: int) -> Dictionary:
 		return _failure("Not enough energy for a shift.")
 	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
 	var salary := int(job.get("salary_paise_per_day", 0))
-	economy.earn_cash(state, salary, "Work shift: " + str(job.get("title", "Job")))
+	var streak_bonus_pct := mini(25, int(state.run().get("streak_days", 0)) * 5)
+	if streak_bonus_pct > 0:
+		salary = salary * (100 + streak_bonus_pct) / 100
+	var lucky_break := int(state.run().get("work_shifts", 0)) >= 1 and _roll_lucky_break(14)
+	if lucky_break:
+		salary = salary * 3 / 2
+	economy.earn_cash(state, salary, ("Bonus Shift: " if lucky_break else "Work shift: ") + str(job.get("title", "Job")))
 	state.run()["work_shifts"] = int(state.run().get("work_shifts", 0)) + 1
 	var career: Dictionary = state.run()["career"]
 	career["career_xp"] = int(career.get("career_xp", 0)) + int(job.get("xp_gain", 0))
@@ -488,10 +554,11 @@ func work_shift(now_unix: int) -> Dictionary:
 	if mood_delta != 0:
 		_change_attribute(state, "happiness", mood_delta)
 	_ensure_goal_period(state, now_unix)
-	var outcome := _complete_effort(state, now_unix, "Worked as %s · +%s" % [str(job.get("title", "employee")), format_inr(salary)], {"actions": 1, "work_shifts": 1})
+	var outcome := _complete_effort(state, now_unix, ("%sWorked as %s · +%s" % ["BONUS! " if lucky_break else "", str(job.get("title", "employee")), format_inr(salary)]), {"actions": 1, "work_shifts": 1})
 	return {
 		"ok": true,
-		"message": "Shift complete. +" + format_inr(salary) + " · +" + str(job.get("xp_gain", 0)) + " career XP.",
+		"lucky_break": lucky_break,
+		"message": ("%sShift complete. +" % ("BONUS SHIFT! " if lucky_break else "")) + format_inr(salary) + " · +" + str(job.get("xp_gain", 0)) + " career XP.",
 		"event": outcome.get("event", {}),
 		"achievements": outcome.get("achievements", []),
 		"goals": outcome.get("goals", []),
@@ -577,10 +644,35 @@ func requirements_for_job(job_id: String) -> Dictionary:
 func relationship_action(action_id: String, now_unix: int) -> Dictionary:
 	if not state.world().get("pending_event", {}).is_empty():
 		return _failure("Resolve the current life event first.")
+	var rel: Dictionary = state.run().get("relationship", {})
+	if action_id == "breakup":
+		if not bool(rel.get("active", false)):
+			return _failure("You are not in a relationship.")
+		var ex_name := str(rel.get("name", "your partner"))
+		var ex_stage := int(rel.get("stage", 0))
+		state.run()["relationship"] = {
+			"active": false,
+			"name": "",
+			"affection": 0,
+			"trust": 0,
+			"compatibility": 0,
+			"stage": 0,
+			"met_sim_second": 0,
+			"last_interaction_day": 0,
+		}
+		var mood_hit := -6 if ex_stage >= 2 else -2
+		_change_attribute(state, "happiness", mood_hit)
+		_feed("Broke up with %s. Time for a fresh start." % ex_name, "relationship")
+		return {
+			"ok": true,
+			"message": "You ended things with %s." % ex_name,
+			"event": {},
+			"achievements": [],
+			"goals": [],
+		}
 	var def: Dictionary = content.relationship_actions_by_id.get(action_id, {})
 	if def.is_empty():
 		return _failure("Unknown relationship action.")
-	var rel: Dictionary = state.run().get("relationship", {})
 	var is_meet := action_id == "meet"
 	if not is_meet and not bool(rel.get("active", false)):
 		return _failure("Meet someone first.")
@@ -626,6 +718,7 @@ func relationship_action(action_id: String, now_unix: int) -> Dictionary:
 		rel["stage"] = int(rel.get("stage", 0)) + 1
 		var stage_names: Array = content.relationship.get("stage_names", ["Acquaintance", "Friend", "Dating", "Partner"])
 		_feed("Relationship milestone: %s." % str(stage_names[mini(int(rel["stage"]), stage_names.size() - 1)]), "relationship")
+	rel["last_interaction_day"] = life_days()
 	state.run()["relationship"] = rel
 	_ensure_goal_period(state, now_unix)
 	var event_outcome := _complete_effort(state, now_unix, str(def.get("title", action_id)), {"actions": 1})
@@ -777,7 +870,49 @@ func resolve_event(choice_index: int, now_unix: int) -> Dictionary:
 	var availability := _choice_availability(choice)
 	if not availability.get("ok", false):
 		return _failure("Cannot choose that: " + ", ".join(availability.get("reasons", [])))
+	var before_cash := economy.cash(state)
+	var before_en := int(state.run().get("energy_milli", 0))
+	var before_xp := int(state.run().get("career", {}).get("career_xp", 0))
+	var before_attrs: Dictionary = state.run().get("attributes", {}).duplicate(true)
+	var before_skills: Dictionary = state.run().get("skills", {}).duplicate(true)
+	var before_rel: Dictionary = state.run().get("relationship", {}).duplicate(true)
+	var before_delayed: int = (state.world().get("delayed_effects", []) as Array).size()
+
 	var notes := _apply_effects(state, choice.get("effects", {}), str(def.get("title", "Life event")))
+
+	var deltas: Array = []
+	var cash_diff := economy.cash(state) - before_cash
+	if cash_diff != 0:
+		deltas.append({"label": ("%s%s" % ["+" if cash_diff > 0 else "-", format_inr(abs(cash_diff))]), "positive": cash_diff > 0, "kind": "cash"})
+	var en_diff := int(state.run().get("energy_milli", 0)) - before_en
+	if en_diff != 0:
+		deltas.append({"label": "%s%d EN" % ["+" if en_diff > 0 else "", en_diff / 1000], "positive": en_diff > 0, "kind": "energy"})
+	var xp_diff := int(state.run().get("career", {}).get("career_xp", 0)) - before_xp
+	if xp_diff != 0:
+		deltas.append({"label": "%s%d Career XP" % ["+" if xp_diff > 0 else "", xp_diff], "positive": xp_diff > 0, "kind": "xp"})
+	var after_attrs: Dictionary = state.run().get("attributes", {})
+	for attr_key in after_attrs:
+		var adiff := int(after_attrs[attr_key]) - int(before_attrs.get(attr_key, 0))
+		if adiff != 0:
+			deltas.append({"label": "%s%d %s" % ["+" if adiff > 0 else "", adiff, _pretty_key(str(attr_key))], "positive": adiff > 0, "kind": "attr"})
+	var after_skills: Dictionary = state.run().get("skills", {})
+	for sk_key in after_skills:
+		var sdiff := int(after_skills[sk_key]) - int(before_skills.get(sk_key, 0))
+		if sdiff != 0:
+			var sdef: Dictionary = content.skill_by_id.get(sk_key, {})
+			deltas.append({"label": "%s%d %s" % ["+" if sdiff > 0 else "", sdiff, str(sdef.get("name", _pretty_key(str(sk_key))))], "positive": sdiff > 0, "kind": "skill"})
+	var after_rel: Dictionary = state.run().get("relationship", {})
+	if bool(after_rel.get("active", false)):
+		var aff_diff := int(after_rel.get("affection", 0)) - int(before_rel.get("affection", 0))
+		if aff_diff != 0:
+			deltas.append({"label": "%s%d Affection" % ["+" if aff_diff > 0 else "", aff_diff], "positive": aff_diff > 0, "kind": "rel"})
+		var tr_diff := int(after_rel.get("trust", 0)) - int(before_rel.get("trust", 0))
+		if tr_diff != 0:
+			deltas.append({"label": "%s%d Trust" % ["+" if tr_diff > 0 else "", tr_diff], "positive": tr_diff > 0, "kind": "rel"})
+	var delayed_added: int = (state.world().get("delayed_effects", []) as Array).size() - before_delayed
+	if delayed_added > 0:
+		deltas.append({"label": "Future consequence scheduled", "positive": true, "kind": "delayed"})
+
 	state.world()["pending_event"] = {}
 	state.world()["event_cooldown"] = int(content.balance.get("events", {}).get("cooldown_actions", 2))
 	var history: Array = state.world().get("event_history", [])
@@ -786,14 +921,31 @@ func resolve_event(choice_index: int, now_unix: int) -> Dictionary:
 		history.pop_front()
 	state.world()["event_history"] = history
 	state.run()["event_count"] = int(state.run().get("event_count", 0)) + 1
-	_feed("Event resolved: %s" % str(def.get("title", event_id)), "event")
+	var delta_summary_parts: Array[String] = []
+	for d in deltas:
+		delta_summary_parts.append(str(d["label"]))
+	var feed_line := "%s — %s" % [str(def.get("title", event_id)), str(choice.get("text", "Decided"))]
+	if not delta_summary_parts.is_empty():
+		feed_line += " (" + ", ".join(delta_summary_parts.slice(0, 3)) + ")"
+	_feed(feed_line, "event")
 	_ensure_goal_period(state, now_unix)
 	var goals := _record_goal_metric(state, "events", 1, now_unix)
 	var achievements := _evaluate_achievements(state)
-	var message := "Choice made."
+	var message := str(choice.get("description", "Choice made."))
 	if not notes.is_empty():
 		message = str(notes[0])
-	return {"ok": true, "message": message, "notes": notes, "achievements": achievements, "goals": goals, "event": {}}
+	return {
+		"ok": true,
+		"message": message,
+		"event_title": str(def.get("title", "Life Event")),
+		"choice_text": str(choice.get("text", "Choice")),
+		"choice_desc": str(choice.get("description", "")),
+		"deltas": deltas,
+		"notes": notes,
+		"achievements": achievements,
+		"goals": goals,
+		"event": {},
+	}
 
 
 func _choice_availability(choice: Dictionary) -> Dictionary:
@@ -1259,6 +1411,12 @@ func _pretty_key(key: String) -> String:
 			continue
 		out.append(word.substr(0, 1).to_upper() + word.substr(1))
 	return " ".join(out)
+
+
+func _roll_lucky_break(percent_chance: int) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(state.run().get("seed", 1)) * 31 + int(state.run().get("actions_taken", 0)) * 997 + life_days() * 131
+	return rng.randi_range(0, 99) < percent_chance
 
 
 func _guard_event() -> bool:

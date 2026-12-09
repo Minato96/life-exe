@@ -47,6 +47,7 @@ func _run() -> void:
 		await process_frame
 
 	_check(main._scroll != null and main._scroll.scroll_deadzone >= 10, "main ScrollContainer sets scroll_deadzone >= 10")
+	_check(main._dock_day_btn != null and main._dock_quick_btn != null, "thumb-zone action dock (+ Next Day & Quick Earn) is always mounted")
 	for tab_id in ["life", "career", "business", "wealth", "relationships"]:
 		main._switch_tab(tab_id)
 		await process_frame
