@@ -256,6 +256,13 @@ func mark_tutorial_seen() -> void:
 	state_changed.emit()
 
 
+func resolve_intro_choice(choice_id: String) -> Dictionary:
+	var outcome := simulation.apply_intro_choice(choice_id, now_unix())
+	_handle_outcome(outcome)
+	save_now()
+	return outcome
+
+
 func pending_event_view() -> Dictionary:
 	if state == null:
 		return {}

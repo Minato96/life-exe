@@ -47,7 +47,9 @@ func _run() -> void:
 		await process_frame
 
 	_check(main._scroll != null and main._scroll.scroll_deadzone >= 10, "main ScrollContainer sets scroll_deadzone >= 10")
-	_check(main._dock_day_btn != null and main._dock_quick_btn != null, "thumb-zone action dock (+ Next Day & Quick Earn) is always mounted")
+	_check(main._dock_day_btn != null, "iconic center +DAY button is mounted in the 5-slot dock")
+	var intro_res := game_node.resolve_intro_choice("gig")
+	_check(bool(intro_res.get("ok", false)) and not intro_res.get("deltas", []).is_empty(), "3-click playable intro choice applies state and returns impact deltas")
 	for tab_id in ["life", "career", "business", "wealth", "relationships"]:
 		main._switch_tab(tab_id)
 		await process_frame

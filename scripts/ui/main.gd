@@ -183,6 +183,8 @@ var _origin_markers: Dictionary = {}
 var _display_cash_value := 0.0
 var _cash_tween: Tween
 var _career_subtab := "jobs"
+var _empire_subtab := "businesses"
+var _dock_day_sub: Label
 var _snap_cash_paise := -1
 var _snap_energy_milli := -1
 var _snap_day := -1
@@ -696,66 +698,26 @@ func _build_shell() -> void:
 	_content.child_entered_tree.connect(_make_scrollable)
 	content_margin.add_child(_content)
 
-	_shell_box.add_child(_build_action_dock())
 	_shell_box.add_child(_build_nav())
 
 
-func _build_action_dock() -> Control:
-	## Always-reachable thumb-zone heartbeat bar (BitLife-style + Next Day lever + 1-tap Earn).
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-
-	_dock_quick_btn = _button("Side Hustle  ·  +₹500", "SecondaryButton", 66)
-	_dock_quick_btn.add_theme_font_size_override("font_size", 20)
-	_dock_quick_btn.pressed.connect(_on_dock_quick_pressed)
-	row.add_child(_dock_quick_btn)
-
-	_dock_day_btn = _button("+ Next Day", "PrimaryButton", 66)
-	_dock_day_btn.add_theme_font_size_override("font_size", 21)
-	_dock_day_btn.pressed.connect(func(): _after_result(game.next_day(), "success"))
-	_next_day_btn = _dock_day_btn
-	row.add_child(_dock_day_btn)
-	return row
-
-
-func _on_dock_quick_pressed() -> void:
-	if not game.has_active_session():
-		return
-	var job: Dictionary = game.simulation.current_job()
-	if not job.is_empty():
-		_after_result(game.work_shift(), "cash")
-	else:
-		_after_result(game.perform_action("side_hustle"), "cash")
-
-
 func _refresh_action_dock() -> void:
-	if _dock_day_btn == null or _dock_quick_btn == null or not game.has_active_session():
+	if _dock_day_btn == null or not game.has_active_session():
 		return
-	var state: GameState = game.state
-	var run := state.run()
-	var currency := str(state.meta().get("currency", "INR"))
-	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
+	var run := game.state.run()
 	var cur_en := int(run.get("energy_milli", 0))
 	var max_en := game.max_energy_milli()
 	var low_en := max_en > 0 and float(cur_en) / float(max_en) <= 0.25
-	var job: Dictionary = game.simulation.current_job()
-	if not job.is_empty():
-		var sal := int(job.get("salary_paise_per_day", 0))
-		var cost := int(job.get("energy_cost_milli", 0))
-		_dock_quick_btn.text = "Clock In · +%s" % Money.format(sal, currency, rates)
-		_dock_quick_btn.modulate = Color.WHITE if cur_en >= cost else Color(0.75, 0.72, 0.82, 0.65)
-	else:
-		_dock_quick_btn.text = "Hustle · +%s" % Money.format(50000, currency, rates)
-		_dock_quick_btn.modulate = Color.WHITE if cur_en >= 15000 else Color(0.75, 0.72, 0.82, 0.65)
-
 	var streak := int(run.get("streak_days", 0))
 	var day_num := game.get_life_days() + 1
-	if low_en:
-		_dock_day_btn.text = "+ Next Day · Rest!"
-		_dock_day_btn.theme_type_variation = "PrimaryButton"
-	else:
-		_dock_day_btn.text = ("+ Next Day (🔥%d)" % streak) if streak >= 2 else ("+ Next Day · D%d" % (day_num + 1))
-		_dock_day_btn.theme_type_variation = "GoldButton"
+	if _dock_day_sub != null and is_instance_valid(_dock_day_sub):
+		if low_en:
+			_dock_day_sub.text = "REST!"
+		elif streak >= 2:
+			_dock_day_sub.text = "🔥%d · D%d" % [streak, day_num + 1]
+		else:
+			_dock_day_sub.text = "Day %d" % (day_num + 1)
+	_dock_day_btn.theme_type_variation = "PrimaryButton" if low_en else "GoldButton"
 
 
 func _build_header() -> PanelContainer:
@@ -864,44 +826,81 @@ func _build_nav() -> Control:
 	row.add_theme_constant_override("separation", 4)
 	margin.add_child(row)
 
-	var tabs := [
+	var left_tabs := [
 		["life", "Life", "heart"],
 		["career", "Career", "briefcase"],
+	]
+	var right_tabs := [
 		["business", "Empire", "chart"],
-		["wealth", "Wealth", "home"],
 		["relationships", "People", "users"],
 	]
 	_nav_buttons.clear()
 	_nav_labels.clear()
 	_nav_icons.clear()
-	for tab in tabs:
-		var tab_id: String = tab[0]
-		var btn := Button.new()
-		btn.theme_type_variation = "NavButton"
-		btn.custom_minimum_size = Vector2(0, 92)
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.focus_mode = Control.FOCUS_ALL
-		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.add_theme_constant_override("separation", 4)
-		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(v)
-		var icon := _icon(str(tab[2]), 28)
-		icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		v.add_child(icon)
-		var lbl := _label(str(tab[1]), "Tiny")
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.add_theme_font_size_override("font_size", 18)
-		v.add_child(lbl)
-		_set_mouse_ignore_recursive(v)
-		btn.pressed.connect(_switch_tab.bind(tab_id))
-		_wire_click(btn)
-		row.add_child(btn)
-		_nav_buttons[tab_id] = btn
-		_nav_labels[tab_id] = lbl
-		_nav_icons[tab_id] = icon
+
+	for tab in left_tabs:
+		row.add_child(_build_nav_tab_btn(str(tab[0]), str(tab[1]), str(tab[2])))
+
+	# ICONIC BITLIFE-STYLE CENTRAL + DAY FOCAL BUTTON (Always 1 thumb-tap away!)
+	var day_btn := Button.new()
+	day_btn.theme_type_variation = "GoldButton"
+	day_btn.custom_minimum_size = Vector2(132, 96)
+	day_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	day_btn.focus_mode = Control.FOCUS_ALL
+	var dv := VBoxContainer.new()
+	dv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dv.alignment = BoxContainer.ALIGNMENT_CENTER
+	dv.add_theme_constant_override("separation", 1)
+	dv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	day_btn.add_child(dv)
+	var dmain := _label("+ DAY", "H3")
+	dmain.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dmain.add_theme_font_size_override("font_size", 24)
+	dmain.add_theme_color_override("font_color", UITheme.ACCENT_DARK)
+	dv.add_child(dmain)
+	_dock_day_sub = _label("Day 2", "MonoSmall")
+	_dock_day_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dock_day_sub.add_theme_font_size_override("font_size", 15)
+	_dock_day_sub.add_theme_color_override("font_color", Color("#3B2B10"))
+	dv.add_child(_dock_day_sub)
+	_set_mouse_ignore_recursive(dv)
+	day_btn.pressed.connect(func(): _after_result(game.next_day(), "success"))
+	_wire_click(day_btn)
+	_dock_day_btn = day_btn
+	_next_day_btn = day_btn
+	row.add_child(day_btn)
+
+	for tab in right_tabs:
+		row.add_child(_build_nav_tab_btn(str(tab[0]), str(tab[1]), str(tab[2])))
 	return panel
+
+
+func _build_nav_tab_btn(tab_id: String, title: String, icon_name: String) -> Button:
+	var btn := Button.new()
+	btn.theme_type_variation = "NavButton"
+	btn.custom_minimum_size = Vector2(0, 88)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.focus_mode = Control.FOCUS_ALL
+	var v := VBoxContainer.new()
+	v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 4)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(v)
+	var icon := _icon(icon_name, 26)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(icon)
+	var lbl := _label(title, "Tiny")
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 17)
+	v.add_child(lbl)
+	_set_mouse_ignore_recursive(v)
+	btn.pressed.connect(_switch_tab.bind(tab_id))
+	_wire_click(btn)
+	_nav_buttons[tab_id] = btn
+	_nav_labels[tab_id] = lbl
+	_nav_icons[tab_id] = icon
+	return btn
 
 
 func _refresh_header() -> void:
@@ -959,7 +958,10 @@ func _refresh_nav() -> void:
 
 
 func _switch_tab(tab_id: String) -> void:
-	if tab_id == _active_tab:
+	if tab_id == "wealth":
+		_empire_subtab = "wealth"
+		tab_id = "business"
+	if tab_id == _active_tab and tab_id != "business":
 		return
 	_active_tab = tab_id
 	_refresh_nav()
@@ -1014,57 +1016,50 @@ func _build_life_tab() -> void:
 	var job_title := str(job.get("title", "Between Jobs"))
 	var attrs: Dictionary = run.get("attributes", {})
 
-	# 1. LIVING WORLD HERO CARD (No 3-box KPI grid! Integrated editorial composition)
+	# 1. COMPACT LIVING WORLD HEADER (Pure game identity — zero KPI dashboard boxes!)
 	var hero := _card("ArtCard")
 	var hero_v := _vbox(0)
 	hero.add_child(hero_v)
-
 	var net_worth_text := Money.format(game.economy.net_worth(state), currency, rates)
-	var hero_banner := _scene_banner(
+	var streak_days := int(run.get("streak_days", 0))
+	var subtitle := "%s  ·  Age %s" % [job_title, game.get_age_string()]
+	if streak_days >= 2:
+		subtitle += "  ·  🔥 %d-day streak" % streak_days
+	hero_v.add_child(_scene_banner(
 		_home_scene_art(run),
-		310,
+		214,
 		str(bg.get("name", "Your Story")),
 		str(run.get("name", "Alex")),
-		"%s  ·  Age %s" % [job_title, game.get_age_string()],
-		net_worth_text + " Net Worth",
+		subtitle,
+		net_worth_text,
 		28.0,
-		0.0
-	)
-	hero_v.add_child(hero_banner)
+		28.0
+	))
+	_content.add_child(hero)
 
-	# Seamless warm plinth below the scene
-	var plinth := MarginContainer.new()
-	plinth.add_theme_constant_override("margin_left", 22)
-	plinth.add_theme_constant_override("margin_right", 22)
-	plinth.add_theme_constant_override("margin_top", 14)
-	plinth.add_theme_constant_override("margin_bottom", 20)
-	hero_v.add_child(plinth)
-	var pv := _vbox(16)
-	plinth.add_child(pv)
+	# 2. YOUR LIVING STORY FEED — FRONT & CENTER (BitLife-style living journal!)
+	_content.add_child(_build_live_chronicle_card(run, state))
 
-	# Quiet horizontal life-pulse strip (Passive Income + Ventures, separated by thin hairlines)
-	var pulse := HBoxContainer.new()
-	pulse.add_theme_constant_override("separation", 18)
-	pv.add_child(pulse)
-	pulse.add_child(_metric_column("PASSIVE INCOME", Money.format(game.economy.passive_per_day(state), currency, rates) + "/day", UITheme.ACCENT))
-	pulse.add_child(_vdivider())
-	var owned_biz := game.economy.owned_business_count(state)
-	pulse.add_child(_metric_column("HOLDINGS", "%d %s" % [owned_biz, "venture" if owned_biz == 1 else "ventures"], UITheme.GOLD))
-	pulse.add_child(_vdivider())
-	var prop_count := 0
-	for p_key in run.get("properties", {}):
-		if bool(run["properties"][p_key].get("owned", false)):
-			prop_count += 1
-	pulse.add_child(_metric_column("REAL ESTATE", "%d %s" % [prop_count, "home" if prop_count == 1 else "homes"], UITheme.IVORY))
+	# 3. SYMMETRICAL 3x2 GAME ACTION PILLS (1-tap, zero prose clutter!)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	grid.add_child(_quick_work_tile(job, run, currency, rates))
+	for action in content.actions:
+		grid.add_child(_action_tile(action))
+	_content.add_child(grid)
 
-	pv.add_child(_hdivider())
-
-	# Organic 3-column Living Vitals (Health, Mood, Reputation — rise & fall daily!)
+	# 4. CLEAN GAME VITALS STRIP (All 7 traits visible at a glance — including Charisma!)
+	var vitals_card := _card()
+	var vv := _vbox(12)
+	vitals_card.add_child(vv)
 	var vitals_grid := GridContainer.new()
 	vitals_grid.columns = 3
 	vitals_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vitals_grid.add_theme_constant_override("h_separation", 14)
-	pv.add_child(vitals_grid)
+	vv.add_child(vitals_grid)
 	var hp_val := int(attrs.get("health", 0))
 	var mood_val := int(attrs.get("happiness", 0))
 	var rep_val := int(attrs.get("reputation", 0))
@@ -1072,129 +1067,142 @@ func _build_life_tab() -> void:
 	vitals_grid.add_child(_mini_meter("Mood" + (" !" if mood_val < 30 else ""), mood_val, UITheme.CORAL if mood_val < 30 else UITheme.PURPLE))
 	vitals_grid.add_child(_mini_meter("Reputation", rep_val, UITheme.GOLD))
 
-	pv.add_child(_hdivider())
+	vv.add_child(_hdivider())
 
-	# Core Character Traits (ALL 4 visible right here — including Charisma!)
 	var traits_grid := GridContainer.new()
 	traits_grid.columns = 4
 	traits_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	traits_grid.add_theme_constant_override("h_separation", 10)
-	pv.add_child(traits_grid)
+	vv.add_child(traits_grid)
 	traits_grid.add_child(_mini_meter("Intel", int(attrs.get("intelligence", 0)), UITheme.BLUE))
 	traits_grid.add_child(_mini_meter("Charisma", int(attrs.get("charisma", 0)), UITheme.GOLD_BRIGHT))
 	traits_grid.add_child(_mini_meter("Discipline", int(attrs.get("discipline", 0)), UITheme.ACCENT))
 	traits_grid.add_child(_mini_meter("Creativity", int(attrs.get("creativity", 0)), UITheme.PURPLE))
+	_content.add_child(vitals_card)
 
-	var streak_days := int(run.get("streak_days", 0))
-	if streak_days >= 2:
-		var bonus_pct := mini(25, streak_days * 5)
-		var streak_lbl := _label("🔥 %d-Day Momentum Streak  ·  +%d%% shift pay bonus" % [streak_days, bonus_pct], "MonoSmall")
-		streak_lbl.add_theme_font_size_override("font_size", 17)
-		streak_lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
-		pv.add_child(streak_lbl)
-
-	_content.add_child(hero)
-
-	# 2. TODAY'S CHAPTER + CONTEXTUAL NEXT MOVE
-	var goal_views: Dictionary = game.goal_views()
-	var focus := _pick_focus_goal(goal_views)
-	var focus_card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
-	var fv := _vbox(10)
-	focus_card.add_child(fv)
-	var fhead := HBoxContainer.new()
-	fhead.add_theme_constant_override("separation", 8)
-	fv.add_child(fhead)
-	var ftag := _label("TODAY'S CHAPTER", "Overline")
-	ftag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	fhead.add_child(ftag)
-	if job.is_empty():
-		var find_job := _link_button("Find a Job  →")
-		find_job.pressed.connect(func():
-			_career_subtab = "jobs"
-			_switch_tab("career")
-		)
-		fhead.add_child(find_job)
-	elif game.economy.pending(state) > 0:
-		var vault_btn := _link_button("Collect Vault  →")
-		vault_btn.pressed.connect(func(): _switch_tab("business"))
-		fhead.add_child(vault_btn)
-	var all_goals := _link_button("All Goals  →")
-	all_goals.pressed.connect(_show_goals_modal)
-	fhead.add_child(all_goals)
-	if not focus.is_empty():
-		var ftitle := _label(str(focus.get("title", "Make a move")), "H2")
-		ftitle.add_theme_font_size_override("font_size", 40)
-		fv.add_child(ftitle)
-		fv.add_child(_wrapped(str(focus.get("description", "")), 21, UITheme.MUTED))
-		var pbar := _colored_bar(int(focus.get("progress", 0)), int(focus.get("target", 1)), UITheme.GOLD, 10)
-		fv.add_child(pbar)
-		var fmeta := HBoxContainer.new()
-		fv.add_child(fmeta)
-		var fp := _label("%d of %d completed" % [int(focus.get("progress", 0)), int(focus.get("target", 1))], "Tiny")
-		fp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		fmeta.add_child(fp)
-		var reward := _label("Reward " + _money(int(focus.get("reward_paise", 0))), "MonoSmall")
-		reward.add_theme_color_override("font_color", UITheme.GOLD)
-		fmeta.add_child(reward)
-	else:
-		var done_title := _label("All chapters complete.", "H2")
-		done_title.add_theme_font_size_override("font_size", 38)
-		fv.add_child(done_title)
-		fv.add_child(_wrapped("Fresh daily and weekly goals arrive after the UTC reset.", 21, UITheme.MUTED))
-	_content.add_child(focus_card)
-
-	# 3. LIVING YOUR DAY — Daily Actions Grid (Next Day & Quick Shift are docked right in your thumb zone!)
-	_content.add_child(_section_header("Your Day", "Spend energy to grow stats & cash. Use + Next Day below to rest & advance."))
-
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	for action in content.actions:
-		grid.add_child(_action_tile(action))
-	_content.add_child(grid)
-
-	# 4. LIVE LIFE CHRONICLE (BitLife-style living story feed right on screen)
-	_content.add_child(_build_live_chronicle_card(run))
-
-	# 5. SOMEONE IN YOUR LIFE (Warm personal preview)
-	_content.add_child(_build_relationship_card())
-
-	# 6. LIFE JOURNAL SHORTCUTS (Vitals, Awards, Activity)
-	_content.add_child(_build_journal_strip())
+	# 5. COMPACT FOOTER SHORTCUTS (Trophies + Goals)
+	var unlocked: Array = run.get("achievements", [])
+	var foot_row := HBoxContainer.new()
+	foot_row.add_theme_constant_override("separation", 10)
+	var trophy_btn := _button("Trophies  ·  %d / %d" % [unlocked.size(), content.achievements.size()], "SecondaryButton", 64)
+	trophy_btn.add_theme_font_size_override("font_size", 19)
+	trophy_btn.pressed.connect(_show_achievements_modal)
+	foot_row.add_child(trophy_btn)
+	var goals_btn := _button("Daily Goals", "SecondaryButton", 64)
+	goals_btn.add_theme_font_size_override("font_size", 19)
+	goals_btn.pressed.connect(_show_goals_modal)
+	foot_row.add_child(goals_btn)
+	_content.add_child(foot_row)
 
 
-func _build_live_chronicle_card(run: Dictionary) -> Control:
-	var card := _card()
+func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
+	var card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
 	var v := _vbox(10)
 	card.add_child(v)
+
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	v.add_child(head)
-	var tag := _label("LIFE CHRONICLE", "Overline")
+	var tag := _label("DAY %d  ·  YOUR STORY" % (game.get_life_days() + 1), "Overline")
 	tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(tag)
-	var full_btn := _link_button("Full Story  →")
+	if game.economy.pending(state) > 0:
+		var v_btn := _link_button("Collect Vault  →")
+		v_btn.pressed.connect(func():
+			_empire_subtab = "businesses"
+			_switch_tab("business")
+		)
+		head.add_child(v_btn)
+	var full_btn := _link_button("Full Log  →")
 	full_btn.pressed.connect(_show_activity_modal)
 	head.add_child(full_btn)
 
 	var feed: Array = run.get("feed", [])
 	if feed.is_empty():
-		v.add_child(_wrapped("Day 1 begins. Take a side hustle, land a job, or tap Next Day to watch your story unfold.", 19, UITheme.MUTED))
+		v.add_child(_wrapped("Day 1 begins. Tap an action below or press + DAY to watch your story unfold.", 20, UITheme.IVORY))
 	else:
-		var start := maxi(0, feed.size() - 4)
+		var start := maxi(0, feed.size() - 5)
 		for i in range(feed.size() - 1, start - 1, -1):
 			var item: Dictionary = feed[i]
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
 			var dot := _label("●", "Tiny")
-			dot.add_theme_font_size_override("font_size", 14)
+			dot.add_theme_font_size_override("font_size", 13)
 			dot.add_theme_color_override("font_color", _feed_color(str(item.get("kind", "action"))))
 			row.add_child(dot)
-			row.add_child(_wrapped(str(item.get("text", "")), 19, UITheme.IVORY if i == feed.size() - 1 else UITheme.MUTED))
+			var is_latest := i == feed.size() - 1
+			row.add_child(_wrapped(str(item.get("text", "")), 20 if is_latest else 18, UITheme.IVORY if is_latest else UITheme.MUTED))
 			v.add_child(row)
+
+	# Quiet 1-line Goal Strip (replaces bulky Jira goal box!)
+	var focus := _pick_focus_goal(game.goal_views())
+	if not focus.is_empty():
+		v.add_child(_hdivider())
+		var grow := HBoxContainer.new()
+		grow.add_theme_constant_override("separation", 8)
+		v.add_child(grow)
+		var g_lbl := _label("★ %s (%d/%d)" % [str(focus.get("title", "Goal")), int(focus.get("progress", 0)), int(focus.get("target", 1))], "Tiny")
+		g_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		g_lbl.add_theme_font_size_override("font_size", 17)
+		g_lbl.add_theme_color_override("font_color", UITheme.GOLD)
+		grow.add_child(g_lbl)
+		var g_rew := _label("+" + _money(int(focus.get("reward_paise", 0))), "MonoSmall")
+		g_rew.add_theme_font_size_override("font_size", 17)
+		g_rew.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
+		grow.add_child(g_rew)
 	return card
+
+
+func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates: Dictionary) -> Button:
+	var btn := Button.new()
+	btn.theme_type_variation = "ChoiceButton"
+	btn.custom_minimum_size = Vector2(0, 102)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.clip_contents = true
+	var has_job := not job.is_empty()
+	var can_work := true
+	var sub_text := "Land a job →"
+	var title_text := "Get a Job"
+	if has_job:
+		var cost := int(job.get("energy_cost_milli", 0))
+		can_work = int(run.get("energy_milli", 0)) >= cost
+		title_text = "Work Shift"
+		sub_text = "+%s · -%s EN" % [Money.format(int(job.get("salary_paise_per_day", 0)), currency, rates), Money.compact_energy(cost)]
+		if not can_work:
+			btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
+		btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
+	else:
+		btn.pressed.connect(func():
+			_career_subtab = "jobs"
+			_switch_tab("career")
+		)
+	_wire_click(btn)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	btn.add_child(margin)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(row)
+	row.add_child(_tinted_medallion("briefcase", UITheme.GOLD_BRIGHT if not has_job else UITheme.ACCENT, 42))
+	var tbox := _vbox(2)
+	tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(tbox)
+	var t := _label(title_text, "H3")
+	t.add_theme_font_size_override("font_size", 22)
+	tbox.add_child(t)
+	var s := _label(sub_text, "Tiny")
+	s.add_theme_font_size_override("font_size", 16)
+	s.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if not has_job else (UITheme.ACCENT if can_work else UITheme.CORAL))
+	tbox.add_child(s)
+	_set_mouse_ignore_recursive(margin)
+	return btn
 
 
 func _action_gain_summary(action: Dictionary) -> String:
@@ -1243,7 +1251,7 @@ func _action_tile(action: Dictionary) -> Button:
 
 	var btn := Button.new()
 	btn.theme_type_variation = "ChoiceButton"
-	btn.custom_minimum_size = Vector2(0, 206)
+	btn.custom_minimum_size = Vector2(0, 102)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
 	if not available:
@@ -1253,34 +1261,31 @@ func _action_tile(action: Dictionary) -> Button:
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 14)
-	margin.add_theme_constant_override("margin_bottom", 14)
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
 	btn.add_child(margin)
-
-	var v := _vbox(6)
-	margin.add_child(v)
 
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	v.add_child(top)
-	top.add_child(_tinted_medallion(str(action.get("icon", "spark")), accent, 40))
-	var tbox := _vbox(0)
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	margin.add_child(top)
+	top.add_child(_tinted_medallion(str(action.get("icon", "spark")), accent, 42))
+	var tbox := _vbox(2)
 	tbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tbox.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(tbox)
 	var title := _label(str(action.get("title", "Action")), "H3")
-	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_font_size_override("font_size", 22)
 	tbox.add_child(title)
 	var gain_str := _action_gain_summary(action)
 	var meta_text := ("%s · -%s EN" % [gain_str, Money.compact_energy(energy_cost)]) if not gain_str.is_empty() else ("-%s EN" % Money.compact_energy(energy_cost))
 	var meta := _label(meta_text, "Tiny")
-	meta.add_theme_font_size_override("font_size", 17)
+	meta.add_theme_font_size_override("font_size", 15)
 	meta.add_theme_color_override("font_color", accent if available else UITheme.CORAL)
 	meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tbox.add_child(meta)
-
-	v.add_child(_wrapped(str(action.get("description", "")), 18, UITheme.MUTED))
 	_set_mouse_ignore_recursive(margin)
 	return btn
 
@@ -1636,6 +1641,29 @@ func _career_row(role: Dictionary, run: Dictionary, currency: String, rates: Dic
 # ---------------------------------------------------------------------------
 
 func _build_business_tab() -> void:
+	# Clean unified switcher: Your Block (Businesses) | Properties & Bank
+	var switcher := HBoxContainer.new()
+	switcher.add_theme_constant_override("separation", 10)
+	_content.add_child(switcher)
+	var biz_btn := _button("Your Block", "PrimaryButton" if _empire_subtab == "businesses" else "SecondaryButton", 62)
+	biz_btn.add_theme_font_size_override("font_size", 20)
+	biz_btn.pressed.connect(func():
+		_empire_subtab = "businesses"
+		_refresh_tab()
+	)
+	switcher.add_child(biz_btn)
+	var prop_btn := _button("Properties & Bank", "PrimaryButton" if _empire_subtab == "wealth" else "SecondaryButton", 62)
+	prop_btn.add_theme_font_size_override("font_size", 20)
+	prop_btn.pressed.connect(func():
+		_empire_subtab = "wealth"
+		_refresh_tab()
+	)
+	switcher.add_child(prop_btn)
+
+	if _empire_subtab == "wealth":
+		_build_wealth_tab()
+		return
+
 	var state: GameState = game.state
 	var currency := str(state.meta().get("currency", "INR"))
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
@@ -2820,38 +2848,31 @@ func _show_ledger_modal() -> void:
 
 
 func _show_tutorial() -> void:
+	## PLAYABLE 3-CLICK DAY-1 STORY INTRO (Replaces boring wall-of-text tutorial!)
 	if _modal_open:
 		return
 	_modal_kind = "tutorial"
-	var body := _modal_shell("Welcome to LIFE.EXE", "Your life, your block, your legacy.", 960)
-	var steps := [
-		["01", "Take a first role", "Visit Career and accept a job you qualify for. Shifts turn energy into cash and career XP."],
-		["02", "Master your craft", "Courses build skills that unlock senior positions and bigger paydays."],
-		["03", "Build your block", "Acquire a Freelance Agency, Retail Store, or Software Startup. Evolve buildings and hire teams."],
-		["04", "Return to growth", "Your holdings keep earning while you are away (up to 24 hours). Collect from your vault anytime."],
+	var body := _modal_shell("Day 1 · Age 18", "Your first decision sets the tone.", 820, false)
+	body.add_child(_clipped_scene_banner(HERO_ART, 210, "Chapter One", "Your story begins.", "", "Age 18", 20))
+	body.add_child(_wrapped("Morning light hits your desk. Your phone buzzes with two early offers — or you can carve your own path. What's your first move?", 21, UITheme.IVORY))
+
+	var choices := [
+		["barista", "Take the Barista Job", "Steady daily pay (+₹700/day) and +2 Discipline right away.", "Job · ₹700/d"],
+		["gig", "Grab the Freelance Gig", "Fast cash (+₹1,500 now) and +2 Charisma. Costs 15 Energy.", "+₹1,500"],
+		["plan", "Study & Map Your Path", "Boost +4 Intelligence, +3 Creativity, and +2 Reputation.", "+9 Stats"],
 	]
-	for st in steps:
-		var row := _card("PanelSunken")
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 14)
-		row.add_child(h)
-		var num := _label(st[0], "H2")
-		num.add_theme_font_size_override("font_size", 38)
-		num.add_theme_color_override("font_color", UITheme.GOLD)
-		num.custom_minimum_size = Vector2(54, 0)
-		h.add_child(num)
-		var v := _vbox(2)
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(v)
-		v.add_child(_label(st[1], "H3"))
-		v.add_child(_wrapped(st[2], 19, UITheme.MUTED))
-		body.add_child(row)
-	var begin := _button("Start Living", "PrimaryButton", 88)
-	begin.pressed.connect(func():
-		game.mark_tutorial_seen()
-		_close_modal()
-	)
-	body.add_child(begin)
+	for ch in choices:
+		var cid := str(ch[0])
+		var btn := _rich_button(str(ch[1]), str(ch[2]), "ChoiceButton", 96, false, str(ch[3]))
+		btn.pressed.connect(func():
+			var res: Dictionary = game.resolve_intro_choice(cid)
+			Sfx.play("cash" if cid == "gig" else "success")
+			Sfx.haptic(20)
+			_emit_action_deltas()
+			_refresh_header()
+			_show_event_outcome(res)
+		)
+		body.add_child(btn)
 
 
 func _show_event(view: Dictionary) -> void:

@@ -1302,6 +1302,59 @@ func mark_tutorial_seen() -> void:
 	state.world()["tutorial_seen"] = true
 
 
+func apply_intro_choice(choice_id: String, now_unix: int) -> Dictionary:
+	## Playable 3-click FTUE opening dilemma (replaces wall-of-text tutorial).
+	if state == null:
+		return _failure("No active life.")
+	mark_tutorial_seen()
+	var deltas: Array = []
+	var title := "Your First Move"
+	var choice_text := ""
+	var choice_desc := ""
+	match choice_id:
+		"barista":
+			choice_text = "Take the Barista Job"
+			choice_desc = "You walked into the corner café and got hired on the spot. Steady daily pay starts today."
+			var jres := take_job("service_barista")
+			if jres.get("ok", false):
+				deltas.append({"label": "Hired: Barista (₹700/day)", "positive": true, "kind": "xp"})
+			_change_attribute(state, "discipline", 2)
+			deltas.append({"label": "+2 Discipline", "positive": true, "kind": "attr"})
+			_feed("Day 1: Started your first job as a Barista (+₹700/day).", "career")
+		"gig":
+			choice_text = "Grab the Freelance Gig"
+			choice_desc = "You pulled an intense sprint for a local client and walked away with crisp cash in hand."
+			economy.earn_cash(state, 150000, "Day 1 freelance gig")
+			state.run()["energy_milli"] = maxi(0, int(state.run().get("energy_milli", 0)) - 15000)
+			_change_attribute(state, "charisma", 2)
+			deltas.append({"label": "+" + format_inr(150000), "positive": true, "kind": "cash"})
+			deltas.append({"label": "+2 Charisma", "positive": true, "kind": "attr"})
+			deltas.append({"label": "-15 EN", "positive": false, "kind": "energy"})
+			_feed("Day 1: Landed a quick freelance gig (+%s, +2 Charisma)." % format_inr(150000), "wealth")
+		_:
+			choice_text = "Study & Sharpen Your Edge"
+			choice_desc = "You spent your 18th birthday mapping your future and sharpening your mind."
+			_change_attribute(state, "intelligence", 4)
+			_change_attribute(state, "creativity", 3)
+			_change_attribute(state, "reputation", 2)
+			deltas.append({"label": "+4 Intelligence", "positive": true, "kind": "attr"})
+			deltas.append({"label": "+3 Creativity", "positive": true, "kind": "attr"})
+			deltas.append({"label": "+2 Reputation", "positive": true, "kind": "attr"})
+			_feed("Day 1: Planned your path ahead (+4 Intel, +3 Creativity).", "action")
+	_ensure_goal_period(state, now_unix)
+	return {
+		"ok": true,
+		"event_title": title,
+		"choice_text": choice_text,
+		"choice_desc": choice_desc,
+		"deltas": deltas,
+		"message": choice_desc,
+		"achievements": _evaluate_achievements(state),
+		"goals": [],
+		"event": {},
+	}
+
+
 func current_job() -> Dictionary:
 	var job_id := str(state.run().get("career", {}).get("job_id", ""))
 	return content.career_by_id.get(job_id, {})
