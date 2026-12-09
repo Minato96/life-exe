@@ -249,6 +249,7 @@ func _debug_demo() -> void:
 	s.run()["relationship"]["compatibility"] = 74
 	s.run()["relationship"]["stage"] = 2
 	game.mark_tutorial_seen()
+	game.complete_onboarding()
 	s.clock()["last_tick_unix"] = game.now_unix() - 3600
 	game.tick(game.now_unix())
 	s = game.state
@@ -329,6 +330,8 @@ func _debug_demo() -> void:
 			_show_business_hq(hq_biz)
 		"help":
 			_show_help_modal()
+		"gameover":
+			game.retire_now()
 
 
 func _debug_sizes() -> void:
@@ -365,6 +368,7 @@ func _connect_game() -> void:
 	game.goal_completed.connect(_on_goal_completed)
 	game.toast.connect(_on_game_toast)
 	game.save_status.connect(_on_save_status)
+	game.life_ended.connect(_show_life_over_modal)
 
 
 func _on_state_changed() -> void:
@@ -708,16 +712,14 @@ func _refresh_action_dock() -> void:
 	var cur_en := int(run.get("energy_milli", 0))
 	var max_en := game.max_energy_milli()
 	var low_en := max_en > 0 and float(cur_en) / float(max_en) <= 0.25
-	var streak := int(run.get("streak_days", 0))
 	var day_num := game.get_life_days() + 1
+	var ob_step := int(game.state.world().get("onboarding_step", 3))
 	if _dock_day_sub != null and is_instance_valid(_dock_day_sub):
 		if low_en:
-			_dock_day_sub.text = "REST!"
-		elif streak >= 2:
-			_dock_day_sub.text = "🔥%d · D%d" % [streak, day_num + 1]
+			_dock_day_sub.text = "SLEEP +EN"
 		else:
 			_dock_day_sub.text = "Day %d" % (day_num + 1)
-	_dock_day_btn.theme_type_variation = "PrimaryButton" if low_en else "GoldButton"
+	_dock_day_btn.theme_type_variation = "PrimaryButton" if (low_en or ob_step == 1) else "GoldButton"
 
 
 func _build_header() -> PanelContainer:
@@ -945,22 +947,50 @@ func _update_cash_display(target: float, currency: String, rates: Dictionary) ->
 
 
 func _refresh_nav() -> void:
+	var has_biz_ready := false
+	var has_promo_ready := false
+	var ob_step := 3
+	if game != null and game.has_active_session():
+		ob_step = int(game.state.world().get("onboarding_step", 3))
+		var cash := game.economy.cash(game.state)
+		for biz in content.businesses:
+			var bid := str(biz.get("id", ""))
+			var bst: Dictionary = game.state.run().get("businesses", {}).get(bid, {})
+			if not bool(bst.get("owned", false)) and cash >= int(biz.get("cost_paise", 0)):
+				has_biz_ready = true
+				break
+		if not has_biz_ready and game.economy.pending(game.state) >= 50000:
+			has_biz_ready = true
+		var cur_job: Dictionary = game.simulation.current_job()
+		var cur_sal := int(cur_job.get("salary_paise_per_day", 0))
+		for role in content.careers:
+			if int(role.get("salary_paise_per_day", 0)) > cur_sal and bool(game.simulation.requirements_for_job(str(role.get("id", ""))).get("ok", false)):
+				has_promo_ready = true
+				break
+
+	var base_names := {"life": "Life", "career": "Career", "business": "Empire", "relationships": "People"}
 	for tab_id in _nav_buttons:
 		var active: bool = tab_id == _active_tab
 		var btn: Button = _nav_buttons[tab_id]
-		btn.theme_type_variation = "NavActive" if active else "NavButton"
+		var highlight: bool = (str(tab_id) == "business" and ob_step == 2)
+		btn.theme_type_variation = "NavActive" if (active or highlight) else "NavButton"
 		if _nav_labels.has(tab_id):
 			var lbl: Label = _nav_labels[tab_id]
-			lbl.add_theme_color_override("font_color", UITheme.GOLD if active else UITheme.DIM)
+			var show_dot: bool = (str(tab_id) == "business" and has_biz_ready) or (str(tab_id) == "career" and has_promo_ready)
+			lbl.text = str(base_names.get(tab_id, tab_id)) + (" •" if show_dot and not active else "")
+			lbl.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if (active or highlight or show_dot) else UITheme.DIM)
 		if _nav_icons.has(tab_id):
 			var ic: TextureRect = _nav_icons[tab_id]
-			ic.modulate = UITheme.GOLD if active else Color(0.55, 0.52, 0.64, 0.9)
+			ic.modulate = UITheme.GOLD if (active or highlight) else Color(0.55, 0.52, 0.64, 0.9)
 
 
 func _switch_tab(tab_id: String) -> void:
 	if tab_id == "wealth":
 		_empire_subtab = "wealth"
 		tab_id = "business"
+	if tab_id == "business" and game != null and game.has_active_session():
+		if int(game.state.world().get("onboarding_step", 3)) == 2:
+			game.complete_onboarding()
 	if tab_id == _active_tab and tab_id != "business":
 		return
 	_active_tab = tab_id
@@ -1012,23 +1042,25 @@ func _build_life_tab() -> void:
 	var currency := str(state.meta().get("currency", "INR"))
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
 	var job: Dictionary = game.simulation.current_job()
-	var bg: Dictionary = content.background_by_id.get(str(run.get("background_id", "")), {})
 	var job_title := str(job.get("title", "Between Jobs"))
 	var attrs: Dictionary = run.get("attributes", {})
+	var rank: Dictionary = game.get_life_rank()
+	var ob_step := int(state.world().get("onboarding_step", 3))
 
-	# 1. COMPACT LIVING WORLD HEADER (Pure game identity — zero KPI dashboard boxes!)
+	# 1. COMPACT LIVING WORLD HEADER (Clear Rank + Clearly Labeled Net Worth)
 	var hero := _card("ArtCard")
 	var hero_v := _vbox(0)
 	hero.add_child(hero_v)
-	var net_worth_text := Money.format(game.economy.net_worth(state), currency, rates)
+	var net_worth_text := "Net Worth " + Money.format(game.economy.net_worth(state), currency, rates)
 	var streak_days := int(run.get("streak_days", 0))
+	var streak_pct := game.simulation.streak_bonus_pct()
 	var subtitle := "%s  ·  Age %s" % [job_title, game.get_age_string()]
 	if streak_days >= 2:
-		subtitle += "  ·  🔥 %d-day streak" % streak_days
+		subtitle += "  ·  🔥 %dd (+%d%% pay)" % [streak_days, streak_pct]
 	hero_v.add_child(_scene_banner(
 		_home_scene_art(run),
-		214,
-		str(bg.get("name", "Your Story")),
+		196,
+		"Rank %d/6 · %s" % [int(rank.get("tier", 1)), str(rank.get("title", "Broke Teen"))],
 		str(run.get("name", "Alex")),
 		subtitle,
 		net_worth_text,
@@ -1037,21 +1069,78 @@ func _build_life_tab() -> void:
 	))
 	_content.add_child(hero)
 
-	# 2. YOUR LIVING STORY FEED — FRONT & CENTER (BitLife-style living journal!)
+	# 1b. DANGER WARNING BANNER (Real stakes — Health Collapse / Debt / Burnout!)
+	var danger: Dictionary = game.get_danger_warning()
+	if not danger.is_empty():
+		var warn_card := _accent_card(UITheme.CORAL, Color("#2A151B"))
+		var wrow := HBoxContainer.new()
+		wrow.add_theme_constant_override("separation", 10)
+		warn_card.add_child(wrow)
+		var w_lbl := _wrapped("⚠  " + str(danger.get("text", "")), 19, UITheme.CORAL)
+		w_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wrow.add_child(w_lbl)
+		_content.add_child(warn_card)
+
+	# 2. VISIBLE LIFE DIRECTION — NEXT GOAL MILESTONE BANNER (Always clear what to aim for!)
+	var milestone: Dictionary = game.get_next_milestone()
+	if not milestone.is_empty():
+		var is_ready := bool(milestone.get("ready", false))
+		var m_card := _accent_card(UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT, UITheme.PANEL_WARM if is_ready else Color("#151E24"))
+		var mv := _vbox(8)
+		m_card.add_child(mv)
+		var mrow := HBoxContainer.new()
+		mrow.add_theme_constant_override("separation", 10)
+		mv.add_child(mrow)
+		var mleft := _vbox(2)
+		mleft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mrow.add_child(mleft)
+		var m_over := _label("NEXT GOAL" + ("  ·  READY!" if is_ready else ""), "Overline")
+		m_over.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT)
+		mleft.add_child(m_over)
+		mleft.add_child(_wrapped(str(milestone.get("label", "")), 20, UITheme.IVORY))
+		var cta_tab := str(milestone.get("cta_tab", "life"))
+		var cta_lbl := str(milestone.get("cta_label", ""))
+		if cta_tab != "life" and not cta_lbl.is_empty():
+			var go_btn := _link_button(cta_lbl)
+			go_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			go_btn.pressed.connect(func(): _switch_tab(cta_tab))
+			mrow.add_child(go_btn)
+		mv.add_child(_colored_bar(int(milestone.get("pct", 0)), 100, UITheme.GOLD_BRIGHT if is_ready else UITheme.ACCENT, 7))
+		_content.add_child(m_card)
+
+	# 2b. 3-STEP LIGHTWEIGHT SPOTLIGHT CUE (Days 1-2 only — zero text-wall tutorial!)
+	if ob_step < 3:
+		var cue_text := ""
+		match ob_step:
+			0:
+				cue_text = "👆 Tap %s below to earn your first payday." % ("Work Shift" if not job.is_empty() else "Side Hustle")
+			1:
+				cue_text = "👆 Nice! Now tap + DAY at the bottom to live tomorrow & see what happens."
+			2:
+				cue_text = "👆 Tap Empire in the bottom bar to see the first business you're saving for."
+		if not cue_text.is_empty():
+			var cue_card := _accent_card(UITheme.GOLD_BRIGHT, Color("#241E14"))
+			cue_card.add_child(_wrapped(cue_text, 19, UITheme.GOLD_BRIGHT))
+			_content.add_child(cue_card)
+
+	# 3. COMPACT 2-LINE LIVING STORY TICKER (Latest moments right in front of you!)
 	_content.add_child(_build_live_chronicle_card(run, state))
 
-	# 3. SYMMETRICAL 3x2 GAME ACTION PILLS (1-tap, zero prose clutter!)
+	# 4. SYMMETRICAL 3x2 GAME ACTION PILLS (1-tap, boosted payouts visible, zero prose clutter!)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
-	grid.add_child(_quick_work_tile(job, run, currency, rates))
+	var work_tile := _quick_work_tile(job, run, currency, rates, ob_step == 0 and not job.is_empty())
+	grid.add_child(work_tile)
 	for action in content.actions:
-		grid.add_child(_action_tile(action))
+		var aid := str(action.get("id", ""))
+		var spotlight := (ob_step == 0 and job.is_empty() and aid == "side_hustle") or (aid == "exercise" and int(attrs.get("health", 100)) <= 30)
+		grid.add_child(_action_tile(action, spotlight))
 	_content.add_child(grid)
 
-	# 4. CLEAN GAME VITALS STRIP (All 7 traits visible at a glance — including Charisma!)
+	# 5. CLEAN VITALS + COMPACT 4-CHIP TRAIT BAR (All 7 stats visible, zero form bloat!)
 	var vitals_card := _card()
 	var vv := _vbox(12)
 	vitals_card.add_child(vv)
@@ -1069,35 +1158,39 @@ func _build_life_tab() -> void:
 
 	vv.add_child(_hdivider())
 
-	var traits_grid := GridContainer.new()
-	traits_grid.columns = 4
-	traits_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	traits_grid.add_theme_constant_override("h_separation", 10)
-	vv.add_child(traits_grid)
-	traits_grid.add_child(_mini_meter("Intel", int(attrs.get("intelligence", 0)), UITheme.BLUE))
-	traits_grid.add_child(_mini_meter("Charisma", int(attrs.get("charisma", 0)), UITheme.GOLD_BRIGHT))
-	traits_grid.add_child(_mini_meter("Discipline", int(attrs.get("discipline", 0)), UITheme.ACCENT))
-	traits_grid.add_child(_mini_meter("Creativity", int(attrs.get("creativity", 0)), UITheme.PURPLE))
+	var chip_row := HBoxContainer.new()
+	chip_row.add_theme_constant_override("separation", 8)
+	vv.add_child(chip_row)
+	var trait_chips := [
+		["INT", int(attrs.get("intelligence", 0)), UITheme.BLUE],
+		["CHA", int(attrs.get("charisma", 0)), UITheme.GOLD_BRIGHT],
+		["DSC", int(attrs.get("discipline", 0)), UITheme.ACCENT],
+		["CRT", int(attrs.get("creativity", 0)), UITheme.PURPLE],
+	]
+	for tc in trait_chips:
+		var chip := _pill_badge("%s %d" % [str(tc[0]), int(tc[1])], tc[2])
+		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip_row.add_child(chip)
 	_content.add_child(vitals_card)
 
-	# 5. COMPACT FOOTER SHORTCUTS (Trophies + Goals)
+	# 6. COMPACT FOOTER SHORTCUTS (Trophies + Full Vitals)
 	var unlocked: Array = run.get("achievements", [])
 	var foot_row := HBoxContainer.new()
 	foot_row.add_theme_constant_override("separation", 10)
-	var trophy_btn := _button("Trophies  ·  %d / %d" % [unlocked.size(), content.achievements.size()], "SecondaryButton", 64)
+	var trophy_btn := _button("Trophies  ·  %d / %d" % [unlocked.size(), content.achievements.size()], "SecondaryButton", 62)
 	trophy_btn.add_theme_font_size_override("font_size", 19)
 	trophy_btn.pressed.connect(_show_achievements_modal)
 	foot_row.add_child(trophy_btn)
-	var goals_btn := _button("Daily Goals", "SecondaryButton", 64)
-	goals_btn.add_theme_font_size_override("font_size", 19)
-	goals_btn.pressed.connect(_show_goals_modal)
-	foot_row.add_child(goals_btn)
+	var vitals_btn := _button("All Traits & Goals", "SecondaryButton", 62)
+	vitals_btn.add_theme_font_size_override("font_size", 19)
+	vitals_btn.pressed.connect(_show_vitals_modal)
+	foot_row.add_child(vitals_btn)
 	_content.add_child(foot_row)
 
 
 func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
-	var card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
-	var v := _vbox(10)
+	var card := _card()
+	var v := _vbox(8)
 	card.add_child(v)
 
 	var head := HBoxContainer.new()
@@ -1119,55 +1212,47 @@ func _build_live_chronicle_card(run: Dictionary, state: GameState) -> Control:
 
 	var feed: Array = run.get("feed", [])
 	if feed.is_empty():
-		v.add_child(_wrapped("Day 1 begins. Tap an action below or press + DAY to watch your story unfold.", 20, UITheme.IVORY))
+		v.add_child(_wrapped("Day 1 begins. Make your first move below or press + DAY.", 19, UITheme.IVORY))
 	else:
-		var start := maxi(0, feed.size() - 5)
+		var start := maxi(0, feed.size() - 2)
 		for i in range(feed.size() - 1, start - 1, -1):
 			var item: Dictionary = feed[i]
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
 			var dot := _label("●", "Tiny")
-			dot.add_theme_font_size_override("font_size", 13)
+			dot.add_theme_font_size_override("font_size", 12)
 			dot.add_theme_color_override("font_color", _feed_color(str(item.get("kind", "action"))))
 			row.add_child(dot)
 			var is_latest := i == feed.size() - 1
-			row.add_child(_wrapped(str(item.get("text", "")), 20 if is_latest else 18, UITheme.IVORY if is_latest else UITheme.MUTED))
+			row.add_child(_wrapped(str(item.get("text", "")), 19 if is_latest else 17, UITheme.IVORY if is_latest else UITheme.MUTED))
 			v.add_child(row)
-
-	# Quiet 1-line Goal Strip (replaces bulky Jira goal box!)
-	var focus := _pick_focus_goal(game.goal_views())
-	if not focus.is_empty():
-		v.add_child(_hdivider())
-		var grow := HBoxContainer.new()
-		grow.add_theme_constant_override("separation", 8)
-		v.add_child(grow)
-		var g_lbl := _label("★ %s (%d/%d)" % [str(focus.get("title", "Goal")), int(focus.get("progress", 0)), int(focus.get("target", 1))], "Tiny")
-		g_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		g_lbl.add_theme_font_size_override("font_size", 17)
-		g_lbl.add_theme_color_override("font_color", UITheme.GOLD)
-		grow.add_child(g_lbl)
-		var g_rew := _label("+" + _money(int(focus.get("reward_paise", 0))), "MonoSmall")
-		g_rew.add_theme_font_size_override("font_size", 17)
-		g_rew.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
-		grow.add_child(g_rew)
 	return card
 
 
-func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates: Dictionary) -> Button:
+func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates: Dictionary, spotlight: bool = false) -> Button:
 	var btn := Button.new()
 	btn.theme_type_variation = "ChoiceButton"
 	btn.custom_minimum_size = Vector2(0, 102)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
+	if spotlight:
+		btn.add_theme_stylebox_override("normal", UITheme._surface(Color("#25201A"), UITheme.GOLD_BRIGHT, 20, 0, 8, 2))
 	var has_job := not job.is_empty()
 	var can_work := true
 	var sub_text := "Land a job →"
 	var title_text := "Get a Job"
 	if has_job:
 		var cost := int(job.get("energy_cost_milli", 0))
+		var base_sal := int(job.get("salary_paise_per_day", 0))
+		var s_pct := game.simulation.streak_bonus_pct()
+		var eff_sal := base_sal * (100 + s_pct) / 100
 		can_work = int(run.get("energy_milli", 0)) >= cost
 		title_text = "Work Shift"
-		sub_text = "+%s · -%s EN" % [Money.format(int(job.get("salary_paise_per_day", 0)), currency, rates), Money.compact_energy(cost)]
+		sub_text = "+%s%s · -%s EN" % [
+			Money.format(eff_sal, currency, rates),
+			(" 🔥" if s_pct > 0 else ""),
+			Money.compact_energy(cost),
+		]
 		if not can_work:
 			btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
 		btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
@@ -1233,7 +1318,7 @@ func _action_gain_summary(action: Dictionary) -> String:
 	return " · ".join(parts)
 
 
-func _action_tile(action: Dictionary) -> Button:
+func _action_tile(action: Dictionary, spotlight: bool = false) -> Button:
 	var energy_cost := int(action.get("energy_milli", 0))
 	var cash_cost := int(action.get("cost_paise", 0))
 	var action_id := str(action.get("id", ""))
@@ -1254,6 +1339,9 @@ func _action_tile(action: Dictionary) -> Button:
 	btn.custom_minimum_size = Vector2(0, 102)
 	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn.clip_contents = true
+	if spotlight:
+		var sp_col := UITheme.CORAL if action_id == "exercise" else UITheme.GOLD_BRIGHT
+		btn.add_theme_stylebox_override("normal", UITheme._surface(Color("#251D22"), sp_col, 20, 0, 8, 2))
 	if not available:
 		btn.modulate = Color(0.75, 0.72, 0.82, 0.62)
 	btn.pressed.connect(func(): _after_result(game.perform_action(action_id), "cash" if int(action.get("earn_paise", 0)) > 0 else "success"))
@@ -1620,10 +1708,17 @@ func _career_row(role: Dictionary, run: Dictionary, currency: String, rates: Dic
 	var req_text := "Current role" if current else ("Eligible to apply" if status.get("ok", false) else "Needs: " + ", ".join(status.get("missing", [])))
 	left.add_child(_wrapped(req_text, 18, UITheme.ACCENT if (current or status.get("ok", false)) else UITheme.DIM))
 
+	var cur_job: Dictionary = game.simulation.current_job()
+	var cur_sal := int(cur_job.get("salary_paise_per_day", 0)) if not cur_job.is_empty() else 0
+	var is_demotion := not current and cur_sal > 0 and int(role.get("salary_paise_per_day", 0)) < cur_sal
 	var btn: Button
 	if current:
 		btn = _button("Active", "GhostButton", 66)
 		btn.disabled = true
+	elif is_demotion:
+		btn = _button("Switch", "GhostButton", 66)
+		btn.disabled = not bool(status.get("ok", false))
+		btn.pressed.connect(func(): _after_result(game.take_job(job_id), "success"))
 	else:
 		btn = _button("Apply", "PrimaryButton" if bool(status.get("ok", false)) else "SecondaryButton", 66)
 		btn.disabled = not bool(status.get("ok", false))
@@ -2866,11 +2961,14 @@ func _show_tutorial() -> void:
 		var btn := _rich_button(str(ch[1]), str(ch[2]), "ChoiceButton", 96, false, str(ch[3]))
 		btn.pressed.connect(func():
 			var res: Dictionary = game.resolve_intro_choice(cid)
+			_close_modal()
 			Sfx.play("cash" if cid == "gig" else "success")
 			Sfx.haptic(20)
 			_emit_action_deltas()
 			_refresh_header()
-			_show_event_outcome(res)
+			_refresh_nav()
+			_refresh_tab()
+			_show_toast(str(res.get("choice_text", "Your story begins!")), "goal")
 		)
 		body.add_child(btn)
 
@@ -3076,6 +3174,13 @@ func _open_settings() -> void:
 	body.add_child(save_btn)
 
 	body.add_child(_hdivider())
+	var retire_btn := _button("Retire & Score Legacy", "GoldButton", 74)
+	retire_btn.pressed.connect(func():
+		_confirm("Retire & Score Your Legacy?", "End this life on your own terms and receive your final Legacy Grade (S–F).", "Retire Now", func():
+			game.retire_now()
+		, false, true)
+	)
+	body.add_child(retire_btn)
 	var new_btn := _button("Begin a New Life", "SecondaryButton", 74)
 	new_btn.pressed.connect(func():
 		_close_modal()
@@ -3094,11 +3199,11 @@ func _show_help_modal() -> void:
 	_modal_kind = "help"
 	var body := _modal_shell("How to Play", "Master your energy, career, and empire.", 860)
 	var guide := [
-		["01", "Energy & Daily Actions", "Every shift, side hustle, or workout spends Energy (top bar). Each tile shows what you gain and its Energy cost."],
-		["02", "Next Day · Rest & Recharge", "Running low on Energy? Tap Next Day on the Life tab to rest (+65% Energy), advance 1 day, trigger life events, and earn passive income immediately."],
-		["03", "Land a Job & Climb", "Open Career → Open Jobs to apply for roles you qualify for (Barista is open on Day 1). Switch to Train Skills to unlock higher-paying careers."],
-		["04", "Build Your Empire", "Buy ventures in Empire, hire staff, and upgrade buildings through 5 architectural stages. Collect profits from your Vault anytime — they earn up to 24h offline."],
-		["05", "Automatic Local Save", "Your life auto-saves after every action, every 15 seconds, and whenever you leave the app. Zero accounts or internet needed."],
+		["01", "Follow Your Next Goal", "Your Life screen always shows your Rank (1–6) and Next Goal bar — follow it from your first shift to owning the whole block."],
+		["02", "The + DAY Lever & Streaks", "Tap + DAY in the center of the bottom bar to sleep (+65% Energy), advance 1 day, earn passive income, and roll life events. Staying active builds a Streak (+5%/day pay, up to +25%)."],
+		["03", "Real Stakes & Game Over", "Health, Mood, and unpaid daily bills matter! Don't let Health hit 0 or Debt pile up, or your run can end in Collapse or Bankruptcy — culminating in your Legacy Grade (S–F)."],
+		["04", "Career & Empire", "Open Career Tracks to climb roles (1-tap Study for your next promotion). Open Empire to buy Your Block businesses, hire teams, and invest in Properties & Bank."],
+		["05", "Automatic Local Save", "Progress auto-saves after every action, every 15 seconds, and whenever you pause or leave the app."],
 	]
 	for item in guide:
 		var row := _card("PanelSunken")
@@ -4043,12 +4148,74 @@ func _shake_control(ctrl: Control) -> void:
 	t.tween_property(ctrl, "position:x", orig_x, 0.05)
 
 
+func _show_life_over_modal(report: Dictionary) -> void:
+	## DRAMATIC GAME OVER / LEGACY SCORECARD MODAL (Grade S / A / B / C / F)
+	if report.is_empty():
+		report = game.get_legacy_report()
+	_modal_kind = "gameover"
+	var grade := str(report.get("grade", "C"))
+	var grade_color := UITheme.MUTED
+	match grade:
+		"S": grade_color = UITheme.GOLD_BRIGHT
+		"A": grade_color = UITheme.ACCENT
+		"B": grade_color = UITheme.BLUE
+		"F": grade_color = UITheme.CORAL
+
+	var body := _modal_shell(str(report.get("headline", "Life Complete")), str(report.get("ribbon", "Your Legacy")), 860, false)
+
+	# Giant centered Legacy Grade Seal
+	var seal_center := CenterContainer.new()
+	body.add_child(seal_center)
+	var seal := PanelContainer.new()
+	seal.custom_minimum_size = Vector2(148, 148)
+	seal.add_theme_stylebox_override("panel", UITheme._surface(Color("#1A1626"), grade_color, 74, 0, 16, 3))
+	seal_center.add_child(seal)
+	var glbl := _label(grade, "H1")
+	glbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	glbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	glbl.add_theme_font_size_override("font_size", 92)
+	glbl.add_theme_color_override("font_color", grade_color)
+	seal.add_child(glbl)
+	var slbl := _label("LEGACY SCORE  ·  %d / 100" % int(report.get("score", 0)), "MonoSmall")
+	slbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slbl.add_theme_font_size_override("font_size", 18)
+	slbl.add_theme_color_override("font_color", grade_color)
+	body.add_child(slbl)
+
+	body.add_child(_wrapped(str(report.get("summary", "")), 21, UITheme.IVORY, true))
+
+	# Clean 2x2 Legacy Receipt
+	var receipt := _card("PanelSunken")
+	var rgrid := GridContainer.new()
+	rgrid.columns = 2
+	rgrid.add_theme_constant_override("h_separation", 18)
+	rgrid.add_theme_constant_override("v_separation", 14)
+	receipt.add_child(rgrid)
+	rgrid.add_child(_metric_column("PEAK NET WORTH", _money(int(report.get("peak_net_worth_paise", 0))), UITheme.GOLD_BRIGHT))
+	rgrid.add_child(_metric_column("LIFE LIVED", "%d days · Age %s" % [int(report.get("days_lived", 1)), str(report.get("age_reached", "18y 0m"))], UITheme.IVORY))
+	rgrid.add_child(_metric_column("CAREER PEAK", str(report.get("peak_job", "Self-Employed")), UITheme.ACCENT))
+	rgrid.add_child(_metric_column("EMPIRE BUILT", "%d biz · %d homes" % [int(report.get("businesses_owned", 0)), int(report.get("properties_owned", 0))], UITheme.BLUE))
+	body.add_child(receipt)
+
+	var replay := _button("Live Another Life", "PrimaryButton", 92)
+	replay.pressed.connect(func():
+		_close_modal()
+		_show_creation(false)
+	)
+	body.add_child(replay)
+	Sfx.play("event")
+
+
 func _after_result(result: Dictionary, sound: String = "success") -> void:
 	if result.get("ok", false):
 		var lucky := bool(result.get("lucky_break", false))
-		Sfx.play("cash" if lucky else sound)
-		Sfx.haptic(28 if lucky else 16)
-		if lucky:
+		var rank_up := str(result.get("rank_up", ""))
+		Sfx.play("cash" if (lucky or not rank_up.is_empty()) else sound)
+		Sfx.haptic(28 if (lucky or not rank_up.is_empty()) else 16)
+		if not rank_up.is_empty():
+			_spawn_floating_pill("★ RANK UP: %s!" % rank_up.to_upper(), UITheme.GOLD_BRIGHT, Vector2(get_viewport_rect().size.x * 0.18, 92.0))
+			_show_toast("Rank Up! You are now a %s." % rank_up, "achievement")
+		elif lucky:
 			_spawn_floating_pill("★ LUCKY BREAK!", UITheme.GOLD_BRIGHT, Vector2(get_viewport_rect().size.x * 0.28, 96.0))
 			_show_toast(str(result.get("message", "Lucky break!")), "goal")
 		_emit_action_deltas()
@@ -4056,10 +4223,10 @@ func _after_result(result: Dictionary, sound: String = "success") -> void:
 		Sfx.play("error")
 		var msg := str(result.get("message", "Action unavailable."))
 		if msg.to_lower().find("energy") != -1:
-			msg = "Low energy — tap Next Day to rest & recharge!"
+			msg = "Low energy — tap + DAY below to sleep & recharge!"
 			_shake_control(_header_energy_box)
 			if _next_day_btn != null and is_instance_valid(_next_day_btn):
-				_pulse_control(_next_day_btn, 1.05)
+				_pulse_control(_next_day_btn, 1.06)
 		_show_toast(msg, "error")
 		_capture_hud_snapshot()
 	if _shell_root != null and _shell_root.visible:

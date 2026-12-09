@@ -13,6 +13,7 @@ signal achievement_unlocked(def: Dictionary)
 signal goal_completed(goal: Dictionary)
 signal toast(text: String, kind: String)
 signal save_status(ok: bool, text: String)
+signal life_ended(report: Dictionary)
 
 var content: ContentDB
 var state: GameState
@@ -41,7 +42,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not session_active or state == null:
+	if not session_active or state == null or simulation.is_life_over():
 		return
 	_tick_accum += delta
 	_autosave_accum += delta
@@ -287,6 +288,44 @@ func max_energy_milli() -> int:
 	return simulation.max_energy_milli() if state != null else 100000
 
 
+func get_life_rank() -> Dictionary:
+	return simulation.life_rank() if state != null else {"tier": 1, "title": "Broke Teen", "next_title": "Hustler"}
+
+
+func get_next_milestone() -> Dictionary:
+	return simulation.next_milestone() if state != null else {}
+
+
+func get_danger_warning() -> Dictionary:
+	return simulation.danger_warning() if state != null else {}
+
+
+func is_life_over() -> bool:
+	return simulation.is_life_over() if state != null else false
+
+
+func get_legacy_report() -> Dictionary:
+	return simulation.legacy_report() if state != null else {}
+
+
+func complete_onboarding() -> void:
+	if state == null:
+		return
+	simulation.complete_onboarding()
+	save_now()
+
+
+func retire_now() -> Dictionary:
+	if not session_active:
+		return {"ok": false, "message": "No active life."}
+	var res := simulation.retire_now()
+	if res.get("life_over", false):
+		save_now()
+		state_changed.emit()
+		life_ended.emit(res.get("legacy", {}))
+	return res
+
+
 func reset_all_progress() -> bool:
 	var result := save_manager.delete_all()
 	if result:
@@ -300,6 +339,9 @@ func reset_all_progress() -> bool:
 func _run_intent(intent: Callable) -> Dictionary:
 	if not session_active or state == null:
 		return {"ok": false, "message": "No active life.", "event": {}, "achievements": [], "goals": []}
+	if simulation.is_life_over():
+		life_ended.emit(simulation.legacy_report())
+		return {"ok": false, "message": "This life has ended.", "life_over": true, "event": {}, "achievements": [], "goals": []}
 	# Bring time up to date before a player decision. This does not trigger
 	# random events; only player efforts do.
 	var summary := simulation.advance_to(now_unix(), 600)
@@ -319,6 +361,8 @@ func _handle_outcome(outcome: Dictionary) -> void:
 		achievement_unlocked.emit(def)
 	for goal in outcome.get("goals", []):
 		goal_completed.emit(goal)
+	if bool(outcome.get("life_over", false)):
+		life_ended.emit(outcome.get("legacy", simulation.legacy_report()))
 	if not (outcome.get("event", {}) if outcome.get("event") is Dictionary else {}).is_empty():
 		var view := simulation.pending_event_view()
 		if not view.is_empty():

@@ -82,6 +82,17 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 			"lifetime_earned_paise": 0,
 			"lifetime_spent_paise": 0,
 			"liabilities_paise": 0,
+			"streak_days": 0,
+			"last_day_actions": 0,
+			"life_over": false,
+			"end_reason": "",
+			"end_headline": "",
+			"end_summary": "",
+			"broke_days": 0,
+			"critical_health_days": 0,
+			"peak_net_worth_paise": int(bg.get("cash_paise", 0)),
+			"peak_job_title": "",
+			"highest_rank_tier": 1,
 			"feed": [],
 		},
 		"world": {
@@ -93,6 +104,7 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 			"event_cooldown": 0,
 			"pending_event": {},
 			"tutorial_seen": false,
+			"onboarding_step": 0,
 		},
 		"meta": {
 			"currency": "INR",
@@ -196,9 +208,16 @@ func ensure_defaults(target: GameState) -> void:
 		run["achievements"] = []
 	if not (run.get("feed") is Array):
 		run["feed"] = []
-	for key in ["actions_taken", "work_shifts", "upgrade_count", "event_count", "lifetime_earned_paise", "lifetime_spent_paise", "liabilities_paise"]:
+	for key in ["actions_taken", "work_shifts", "upgrade_count", "event_count", "lifetime_earned_paise", "lifetime_spent_paise", "liabilities_paise", "streak_days", "last_day_actions", "broke_days", "critical_health_days", "peak_net_worth_paise"]:
 		if not run.has(key):
 			run[key] = 0
+	if not run.has("highest_rank_tier"):
+		run["highest_rank_tier"] = 1
+	if not run.has("life_over"):
+		run["life_over"] = false
+	for skey in ["end_reason", "end_headline", "end_summary", "peak_job_title"]:
+		if not run.has(skey):
+			run[skey] = ""
 	if world.is_empty():
 		world["sim_seconds"] = 0
 		world["started_at_unix"] = int(Time.get_unix_time_from_system())
@@ -211,6 +230,8 @@ func ensure_defaults(target: GameState) -> void:
 	for key in ["event_attempt", "event_cooldown", "sim_seconds"]:
 		if not world.has(key):
 			world[key] = 0
+	if not world.has("onboarding_step"):
+		world["onboarding_step"] = 3 if (int(run.get("actions_taken", 0)) >= 2 or int(world.get("sim_seconds", 0)) >= DAY_SECONDS * 2) else 0
 	if meta.is_empty():
 		meta["currency"] = "INR"
 		meta["sound"] = true
@@ -338,13 +359,15 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 
 
 func advance_day(now_unix: int) -> Dictionary:
-	## Active player-triggered "Next Day / Rest" step (BitLife-style day loop).
-	## Advances 1 full game day, restores overnight energy, applies realistic daily
-	## living costs & stat decay (health/mood/reputation/relationship tension),
-	## updates momentum streak, accrues passive income, and may spark a life event.
+	## Active player-triggered "+ DAY" turn (BitLife-style day lever).
+	## Advances 1 full game day, restores overnight energy, applies real daily
+	## living costs & stat decay, updates momentum streak, checks Game Over / warnings,
+	## accrues passive income, and rolls for high-impact life events.
 	if state == null:
 		return {"ok": false, "message": "No active life.", "event": {}, "achievements": [], "goals": []}
 	ensure_defaults(state)
+	if is_life_over():
+		return _failure("This life has ended. View your legacy to start a new life.")
 	_ensure_goal_period(state, now_unix)
 	if not state.world().get("pending_event", {}).is_empty():
 		return {"ok": false, "message": "Resolve the active life event first.", "event": {}, "achievements": [], "goals": []}
@@ -354,20 +377,28 @@ func advance_day(now_unix: int) -> Dictionary:
 	var clock := state.clock()
 	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + DAY_SECONDS
 	clock["last_tick_unix"] = now_unix
+	if int(world.get("onboarding_step", 0)) <= 1:
+		world["onboarding_step"] = 2
 
-	# 1. Momentum Streak
+	# 1. Momentum Streak (+5%/day pay bonus + 5-day cash milestone!)
 	var actions_now := int(run.get("actions_taken", 0))
 	var last_day_actions := int(run.get("last_day_actions", 0))
+	var streak_bonus_cash := 0
 	if actions_now > last_day_actions:
 		run["streak_days"] = int(run.get("streak_days", 0)) + 1
+		var st := int(run["streak_days"])
+		if st > 0 and st % 5 == 0:
+			streak_bonus_cash = mini(250000, 50000 * (st / 5))
+			economy.earn_cash(state, streak_bonus_cash, "%d-day streak bonus" % st)
+			_change_attribute(state, "happiness", 3)
 	else:
 		run["streak_days"] = 0
 	run["last_day_actions"] = actions_now
 
-	# 2. Overnight Rest & Burnout Check
+	# 2. Overnight Rest & Burnout Check (only if pushed below 10 EN!)
 	var old_energy := int(run.get("energy_milli", 0))
 	var max_e := max_energy_milli(state)
-	var overworked := old_energy < 15000 and actions_now > last_day_actions
+	var overworked := old_energy < 10000 and actions_now > last_day_actions
 	var rest_gain := maxi(50000, max_e * 65 / 100)
 	run["energy_milli"] = mini(max_e, old_energy + rest_gain)
 	var energy_gained := int(run["energy_milli"]) - old_energy
@@ -377,17 +408,20 @@ func advance_day(now_unix: int) -> Dictionary:
 	var living_cost := 15000 # ₹150/day baseline living cost
 	if economy.cash(state) >= living_cost:
 		economy.spend_cash(state, living_cost, "Daily living expenses")
+		run["broke_days"] = 0
 	else:
+		run["liabilities_paise"] = int(run.get("liabilities_paise", 0)) + living_cost
+		run["broke_days"] = int(run.get("broke_days", 0)) + 1
 		_change_attribute(state, "happiness", -3)
-		day_notes.append("Struggled to cover daily expenses (-3 Mood)")
+		day_notes.append("Unpaid daily bills added to debt (-3 Mood)")
 
-	# Health decay (and burnout penalty if pushed to empty)
+	# Health & Mood decay
 	var health_delta := -1
 	var mood_delta := -2
 	if overworked:
 		health_delta -= 2
 		mood_delta -= 2
-		day_notes.append("Burned out from overworking (-3 Health, -4 Mood)")
+		day_notes.append("Pushed past your limit — burnout hit (-3 Health, -4 Mood)")
 	_change_attribute(state, "health", health_delta)
 
 	# Partner support vs loneliness / neglect
@@ -398,7 +432,7 @@ func advance_day(now_unix: int) -> Dictionary:
 			rel["affection"] = clampi(int(rel.get("affection", 0)) - 3, 0, 100)
 			rel["trust"] = clampi(int(rel.get("trust", 0)) - 1, 0, 100)
 			run["relationship"] = rel
-			day_notes.append("%s felt neglected (-3 Affection)" % str(rel.get("name", "Partner")))
+			day_notes.append("%s felt ignored (-3 Affection)" % str(rel.get("name", "Partner")))
 		elif int(rel.get("stage", 0)) >= 2 and int(rel.get("affection", 0)) >= 55:
 			mood_delta += 2
 	_change_attribute(state, "happiness", mood_delta)
@@ -413,33 +447,42 @@ func advance_day(now_unix: int) -> Dictionary:
 	var net_passive := int(passive.get("net", 0))
 	var delayed_notes := _process_delayed_effects(state)
 
-	# 5. Roll for a Life Event (Slot-machine anticipation!)
-	var event_view := {}
-	if int(world.get("event_cooldown", 0)) > 0:
-		world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
-	if world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
-		var ev := _roll_event()
-		if not ev.is_empty():
-			event_view = pending_event_view()
+	# 5. Check Game Over / Life-Ending Stakes (Fair warnings first!)
+	var ended_now := _evaluate_life_end_conditions(day_notes)
 
+	# 6. Roll for a Life Event (Slot-machine anticipation — boosted on +DAY!)
+	var event_view := {}
+	if not ended_now:
+		if int(world.get("event_cooldown", 0)) > 0:
+			world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
+		if world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
+			var ev := _roll_event(4500)
+			if not ev.is_empty():
+				event_view = pending_event_view()
+
+	var rank_up := _update_peaks()
 	var achievements := _evaluate_achievements(state)
 	var goals: Array = []
 	var day_num := life_days() + 1
 	var streak := int(run.get("streak_days", 0))
-	var msg := "Day %d (Age %s) — Rested (+%d EN)." % [day_num, age_string(), energy_gained / 1000]
-	if streak >= 2:
-		msg += " %d-day streak!" % streak
-	if net_passive > 0:
-		msg += " Vault +%s." % format_inr(net_passive)
+	var msg := "Day %d — Woke up refreshed (+%d Energy)." % [day_num, energy_gained / 1000]
+	if streak_bonus_cash > 0:
+		msg = "Day %d — 🔥 %d-day streak bonus +%s!" % [day_num, streak, format_inr(streak_bonus_cash)]
+	elif net_passive > 0:
+		msg = "Day %d — Your block earned +%s overnight." % [day_num, format_inr(net_passive)]
 	if not day_notes.is_empty():
-		msg += " " + str(day_notes[0]) + "."
-	_feed(msg, "system")
+		msg = "Day %d — %s." % [day_num, str(day_notes[0])]
+	_feed(msg, "warning" if not day_notes.is_empty() else "system")
 	return {
 		"ok": true,
 		"message": msg,
 		"energy_gained_milli": energy_gained,
 		"net_pending_paise": net_passive,
 		"streak_days": streak,
+		"streak_bonus_cash": streak_bonus_cash,
+		"rank_up": rank_up,
+		"life_over": ended_now,
+		"legacy": legacy_report() if ended_now else {},
 		"day_notes": day_notes,
 		"delayed_notes": delayed_notes,
 		"event": event_view,
@@ -496,16 +539,23 @@ func perform_action(action_id: String, now_unix: int) -> Dictionary:
 	var earn := int(def.get("earn_paise", 0))
 	var lucky_break := false
 	if earn > 0:
-		if int(state.run().get("actions_taken", 0)) >= 1 and _roll_lucky_break(14):
+		var s_pct := streak_bonus_pct()
+		if s_pct > 0:
+			earn = earn * (100 + s_pct) / 100
+		if int(state.run().get("actions_taken", 0)) >= 1 and _roll_lucky_break(14 + mini(10, int(state.run().get("streak_days", 0)) * 2)):
 			earn = earn * 2
 			lucky_break = true
 		economy.earn_cash(state, earn, ("Lucky Break: " if lucky_break else "") + str(def.get("title", action_id)))
 	var notes := _apply_effects(state, def.get("effects", {}), str(def.get("title", action_id)))
-	var feed_label := ("LUCKY BREAK! %s · +%s" % [str(def.get("title", action_id)), format_inr(earn)]) if lucky_break else str(def.get("title", action_id))
+	if int(state.world().get("onboarding_step", 0)) == 0:
+		state.world()["onboarding_step"] = 1
+	var feed_label := _action_flavor(action_id, earn, lucky_break)
 	var outcome := _complete_effort(state, now_unix, feed_label, {"actions": 1})
+	var rank_up := _update_peaks()
 	var result := {
 		"ok": true,
 		"lucky_break": lucky_break,
+		"rank_up": rank_up,
 		"message": ("LUCKY BREAK! " if lucky_break else "") + _build_action_message(def, earn, cash_cost, notes),
 		"event": outcome.get("event", {}),
 		"achievements": outcome.get("achievements", []),
@@ -528,13 +578,15 @@ func work_shift(now_unix: int) -> Dictionary:
 		return _failure("Not enough energy for a shift.")
 	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
 	var salary := int(job.get("salary_paise_per_day", 0))
-	var streak_bonus_pct := mini(25, int(state.run().get("streak_days", 0)) * 5)
+	var streak_bonus_pct := streak_bonus_pct()
 	if streak_bonus_pct > 0:
 		salary = salary * (100 + streak_bonus_pct) / 100
-	var lucky_break := int(state.run().get("work_shifts", 0)) >= 1 and _roll_lucky_break(14)
+	var lucky_break := int(state.run().get("work_shifts", 0)) >= 1 and _roll_lucky_break(14 + mini(10, int(state.run().get("streak_days", 0)) * 2))
 	if lucky_break:
 		salary = salary * 3 / 2
 	economy.earn_cash(state, salary, ("Bonus Shift: " if lucky_break else "Work shift: ") + str(job.get("title", "Job")))
+	if int(state.world().get("onboarding_step", 0)) == 0:
+		state.world()["onboarding_step"] = 1
 	state.run()["work_shifts"] = int(state.run().get("work_shifts", 0)) + 1
 	var career: Dictionary = state.run()["career"]
 	career["career_xp"] = int(career.get("career_xp", 0)) + int(job.get("xp_gain", 0))
@@ -721,7 +773,7 @@ func relationship_action(action_id: String, now_unix: int) -> Dictionary:
 	rel["last_interaction_day"] = life_days()
 	state.run()["relationship"] = rel
 	_ensure_goal_period(state, now_unix)
-	var event_outcome := _complete_effort(state, now_unix, str(def.get("title", action_id)), {"actions": 1})
+	var event_outcome := _complete_effort(state, now_unix, _rel_flavor(action_id, str(rel.get("name", "someone"))), {"actions": 1})
 	return {
 		"ok": true,
 		"message": "%s · Affection %d · Trust %d" % [str(def.get("title", action_id)), int(rel["affection"]), int(rel["trust"])],
@@ -962,7 +1014,7 @@ func _choice_availability(choice: Dictionary) -> Dictionary:
 	return {"ok": reasons.is_empty(), "reasons": reasons}
 
 
-func _roll_event() -> Dictionary:
+func _roll_event(chance_override_bps: int = -1) -> Dictionary:
 	var world := state.world()
 	if not world.get("pending_event", {}).is_empty():
 		return {}
@@ -980,7 +1032,10 @@ func _roll_event() -> Dictionary:
 	world["event_attempt"] = attempt
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(state.run().get("seed", 1)) + attempt * 7919 + int(state.run().get("actions_taken", 0)) * 104729
-	var chance := int(content.balance.get("events", {}).get("chance_bps", 3000))
+	var base_chance := int(content.balance.get("events", {}).get("chance_bps", 3000))
+	var chance := base_chance
+	if chance_override_bps > 0 and base_chance > 0:
+		chance = maxi(base_chance, chance_override_bps)
 	if rng.randi_range(0, 9999) >= chance:
 		return {}
 	var total_weight := 0
@@ -1470,6 +1525,293 @@ func _roll_lucky_break(percent_chance: int) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(state.run().get("seed", 1)) * 31 + int(state.run().get("actions_taken", 0)) * 997 + life_days() * 131
 	return rng.randi_range(0, 99) < percent_chance
+
+
+func streak_bonus_pct() -> int:
+	if state == null:
+		return 0
+	return mini(25, int(state.run().get("streak_days", 0)) * 5)
+
+
+func complete_onboarding() -> void:
+	if state == null:
+		return
+	state.world()["onboarding_step"] = 3
+
+
+func is_life_over() -> bool:
+	return state != null and bool(state.run().get("life_over", false))
+
+
+func life_rank() -> Dictionary:
+	if state == null:
+		return {"tier": 1, "title": "Broke Teen", "next_title": "Hustler"}
+	var nw := economy.net_worth(state)
+	var has_job := not str(state.run().get("career", {}).get("job_id", "")).is_empty()
+	var xp := int(state.run().get("career", {}).get("career_xp", 0))
+	var biz := economy.owned_business_count(state)
+	var props := economy.property_count(state)
+	if biz >= 3 and nw >= 500000000:
+		return {"tier": 6, "title": "Living Legend", "next_title": ""}
+	if biz >= 2 and props >= 1 and nw >= 100000000:
+		return {"tier": 5, "title": "City Tycoon", "next_title": "Living Legend"}
+	if biz >= 1 and nw >= 10000000:
+		return {"tier": 4, "title": "Block Owner", "next_title": "City Tycoon"}
+	if nw >= 2500000 and (xp >= 40 or biz >= 1):
+		return {"tier": 3, "title": "Rising Pro", "next_title": "Block Owner"}
+	if has_job or nw >= 1000000:
+		return {"tier": 2, "title": "Hustler", "next_title": "Rising Pro"}
+	return {"tier": 1, "title": "Broke Teen", "next_title": "Hustler"}
+
+
+func next_milestone() -> Dictionary:
+	if state == null:
+		return {}
+	var run := state.run()
+	var cash := economy.cash(state)
+	var nw := economy.net_worth(state)
+	var has_job := not str(run.get("career", {}).get("job_id", "")).is_empty()
+	var biz := economy.owned_business_count(state)
+	var props := economy.property_count(state)
+	if not has_job and biz == 0:
+		return {"id": "no_job", "label": "Land your first job in Career", "pct": 0, "ready": true, "cta_tab": "career", "cta_label": "Jobs →"}
+	var shifts := int(run.get("work_shifts", 0))
+	if shifts < 3 and biz == 0:
+		return {"id": "first_shifts", "label": "Work 3 shifts to build momentum (%d/3)" % shifts, "pct": shifts * 100 / 3, "ready": false, "cta_tab": "life", "cta_label": ""}
+	if not bool(run.get("businesses", {}).get("freelance_agency", {}).get("owned", false)):
+		var pct := mini(100, cash * 100 / 1250000)
+		var ready := cash >= 1250000
+		return {"id": "buy_agency", "label": "Ready! Buy Freelance Agency in Empire" if ready else "Save %s for Freelance Agency (%d%%)" % [format_inr(1250000), pct], "pct": pct, "ready": ready, "cta_tab": "business", "cta_label": "Buy →" if ready else "Empire →"}
+	if int(run.get("upgrade_count", 0)) < 1:
+		return {"id": "first_upgrade", "label": "Upgrade your Freelance Agency in Empire", "pct": 50, "ready": true, "cta_tab": "business", "cta_label": "Empire →"}
+	if economy.employee_count(state) < 1:
+		return {"id": "first_hire", "label": "Hire your first team member in Empire", "pct": 50, "ready": true, "cta_tab": "business", "cta_label": "Hire →"}
+	if not bool(run.get("businesses", {}).get("retail_store", {}).get("owned", false)):
+		var pct := mini(100, cash * 100 / 5000000)
+		var ready := cash >= 5000000
+		return {"id": "buy_retail", "label": "Ready! Open Retail Store in Empire" if ready else "Save %s for Retail Store (%d%%)" % [format_inr(5000000), pct], "pct": pct, "ready": ready, "cta_tab": "business", "cta_label": "Buy →" if ready else "Empire →"}
+	if props < 1:
+		var pct := mini(100, cash * 100 / 10000000)
+		var ready := cash >= 10000000
+		return {"id": "buy_home", "label": "Ready! Buy your first home" if ready else "Save %s for City Studio (%d%%)" % [format_inr(10000000), pct], "pct": pct, "ready": ready, "cta_tab": "wealth", "cta_label": "Buy →" if ready else "Homes →"}
+	if not bool(run.get("businesses", {}).get("software_startup", {}).get("owned", false)):
+		var pct := mini(100, cash * 100 / 20000000)
+		var ready := cash >= 20000000
+		return {"id": "buy_startup", "label": "Ready! Launch Software Startup" if ready else "Save %s for Software Startup (%d%%)" % [format_inr(20000000), pct], "pct": pct, "ready": ready, "cta_tab": "business", "cta_label": "Buy →" if ready else "Empire →"}
+	if nw < 100000000:
+		var pct := mini(100, nw * 100 / 100000000)
+		return {"id": "nw_10l", "label": "Reach %s Net Worth (%d%%)" % [format_inr(100000000), pct], "pct": pct, "ready": false, "cta_tab": "business", "cta_label": "Empire →"}
+	var lpct := mini(100, nw * 100 / 500000000)
+	return {"id": "legend_50l", "label": "Become a Living Legend — %s (%d%%)" % [format_inr(500000000), lpct], "pct": lpct, "ready": lpct >= 100, "cta_tab": "business", "cta_label": "Empire →"}
+
+
+func danger_warning() -> Dictionary:
+	if state == null or is_life_over():
+		return {}
+	var run := state.run()
+	var hp := int(run.get("attributes", {}).get("health", 100))
+	var mood := int(run.get("attributes", {}).get("happiness", 100))
+	var broke := int(run.get("broke_days", 0))
+	if hp <= 20:
+		return {"text": "CRITICAL HEALTH (%d)! Tap Exercise now or risk collapse." % hp, "kind": "health"}
+	if broke >= 3 and mood <= 20:
+		return {"text": "DEBT WARNING! %d unpaid days — earn cash or face bankruptcy." % broke, "kind": "debt"}
+	if mood <= 15:
+		return {"text": "BURNOUT RISK! Mood is %d — take time to recover." % mood, "kind": "mood"}
+	return {}
+
+
+func _evaluate_life_end_conditions(day_notes: Array) -> bool:
+	var run := state.run()
+	var hp := int(run.get("attributes", {}).get("health", 50))
+	var mood := int(run.get("attributes", {}).get("happiness", 50))
+	var broke := int(run.get("broke_days", 0))
+
+	if hp <= 0:
+		if int(run.get("critical_health_days", 0)) == 0:
+			run["critical_health_days"] = 1
+			if economy.cash(state) >= 100000:
+				economy.spend_cash(state, 100000, "Emergency ER hospital visit")
+			else:
+				run["liabilities_paise"] = int(run.get("liabilities_paise", 0)) + 100000
+			run["attributes"]["health"] = 10
+			day_notes.push_front("Rushed to the ER! Recover your health today or your run ends")
+			return false
+		else:
+			_trigger_life_over("health_collapse", "Collapsed from Exhaustion", "Your body couldn't keep up with the grind. Every empire needs a healthy founder.")
+			return true
+	else:
+		run["critical_health_days"] = 0
+
+	if broke >= 5 and mood <= 10 and economy.owned_business_count(state) == 0:
+		_trigger_life_over("bankruptcy", "Bankrupt & Burned Out", "Buried under unpaid bills and out of hope. Sometimes the bravest move is starting fresh.")
+		return true
+
+	if age_years() >= 75:
+		_trigger_life_over("retirement", "A Full Life Lived", "At 75, you hung up your keys and looked back on the world you shaped.")
+		return true
+	return false
+
+
+func retire_now() -> Dictionary:
+	if state == null:
+		return _failure("No active life.")
+	if is_life_over():
+		return {"ok": true, "life_over": true, "legacy": legacy_report()}
+	_trigger_life_over("retirement", "Retired on Your Terms", "You stepped away at the peak of your story to enjoy the legacy you built.")
+	return {"ok": true, "life_over": true, "legacy": legacy_report(), "message": "Retired!", "event": {}, "achievements": [], "goals": []}
+
+
+func _trigger_life_over(reason: String, headline: String, summary: String) -> void:
+	_update_peaks()
+	var run := state.run()
+	run["life_over"] = true
+	run["end_reason"] = reason
+	run["end_headline"] = headline
+	run["end_summary"] = summary
+	_feed("LIFE COMPLETE: %s — %s" % [headline, summary], "event")
+
+
+func _update_peaks() -> String:
+	var run := state.run()
+	var nw := economy.net_worth(state)
+	if nw > int(run.get("peak_net_worth_paise", 0)):
+		run["peak_net_worth_paise"] = nw
+	var job := current_job()
+	if not job.is_empty():
+		run["peak_job_title"] = str(job.get("title", run.get("peak_job_title", "")))
+	var r := life_rank()
+	var tier := int(r.get("tier", 1))
+	if tier > int(run.get("highest_rank_tier", 1)):
+		run["highest_rank_tier"] = tier
+		_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement")
+		return str(r.get("title", ""))
+	return ""
+
+
+func legacy_report() -> Dictionary:
+	var run := state.run()
+	var peak_nw := maxi(int(run.get("peak_net_worth_paise", 0)), economy.net_worth(state))
+	var biz := economy.owned_business_count(state)
+	var props := economy.property_count(state)
+	var upgrades := int(run.get("upgrade_count", 0))
+	var xp := int(run.get("career", {}).get("career_xp", 0))
+	var rel_stage := int(run.get("relationship", {}).get("stage", 0))
+	var ach_count := (run.get("achievements", []) as Array).size()
+
+	var nw_score := 5
+	if peak_nw >= 500000000:
+		nw_score = 45
+	elif peak_nw >= 200000000:
+		nw_score = 38
+	elif peak_nw >= 50000000:
+		nw_score = 30
+	elif peak_nw >= 10000000:
+		nw_score = 20
+	elif peak_nw >= 1000000:
+		nw_score = 12
+	var emp_score := mini(25, biz * 5 + upgrades + props * 3)
+	var life_score := mini(30, xp / 10 + rel_stage * 3 + ach_count)
+	var total := clampi(nw_score + emp_score + life_score, 0, 100)
+
+	var grade := "F"
+	var ribbon := "Cautionary Tale"
+	if total >= 85:
+		grade = "S"
+		ribbon = "Self-Made Legend"
+	elif total >= 65:
+		grade = "A"
+		ribbon = "City Tycoon"
+	elif total >= 45:
+		grade = "B"
+		ribbon = "Rising Hustler"
+	elif total >= 25:
+		grade = "C"
+		ribbon = "Honest Grind"
+
+	return {
+		"grade": grade,
+		"ribbon": ribbon,
+		"score": total,
+		"reason": str(run.get("end_reason", "")),
+		"headline": str(run.get("end_headline", "Life Complete")),
+		"summary": str(run.get("end_summary", "")),
+		"peak_net_worth_paise": peak_nw,
+		"days_lived": life_days() + 1,
+		"age_reached": age_string(),
+		"peak_job": str(run.get("peak_job_title", "Self-Employed")) if not str(run.get("peak_job_title", "")).is_empty() else "Self-Employed",
+		"businesses_owned": biz,
+		"properties_owned": props,
+		"rank_title": str(life_rank().get("title", "Broke Teen")),
+		"achievements_count": ach_count,
+	}
+
+
+func _action_flavor(action_id: String, earn: int, lucky: bool) -> String:
+	var idx := (int(state.run().get("actions_taken", 0)) + life_days()) % 3
+	match action_id:
+		"side_hustle":
+			if lucky:
+				return "★ LUCKY BREAK! Client tipped double for your hustle (+%s)." % format_inr(earn)
+			var lines := [
+				"Pulled a sharp freelance sprint for a local client (+%s)." % format_inr(earn),
+				"Fixed a broken landing page over late-night chai (+%s)." % format_inr(earn),
+				"Flipped a quick design gig before dinner (+%s)." % format_inr(earn),
+			]
+			return lines[idx]
+		"self_study":
+			var lines := [
+				"Fell into a focused 2-hour study groove (+2 Intel, +1 Disc).",
+				"Read a sharp chapter and scribbled notes on your wall (+2 Intel).",
+				"Practiced hard problems until everything clicked (+2 Intel, +1 Disc).",
+			]
+			return lines[idx]
+		"exercise":
+			var lines := [
+				"Crushed a twilight 5K run along the boulevard (+3 Health, +1 Mood).",
+				"Hit the gym hard — your mind feels clear again (+3 Health, +1 Mood).",
+				"Sweated out the week's stress with a full workout (+3 Health).",
+			]
+			return lines[idx]
+		"network":
+			var lines := [
+				"Met sharp founders at a rooftop mixer (+2 Charisma, +1 Rep).",
+				"Traded stories over coffee with someone connected (+2 Charisma).",
+				"Worked the room and left three strong impressions (+2 Charisma, +1 Rep).",
+			]
+			return lines[idx]
+		"volunteer":
+			var lines := [
+				"Spent the afternoon helping out at the neighborhood drive (+3 Rep, +2 Mood).",
+				"Pitched in for a local cause — people remembered your name (+3 Rep).",
+				"Gave back to the block and walked home smiling (+3 Rep, +2 Mood).",
+			]
+			return lines[idx]
+	return _pretty_key(action_id)
+
+
+func _rel_flavor(action_id: String, partner_name: String) -> String:
+	var idx := (int(state.run().get("actions_taken", 0)) + life_days()) % 3
+	match action_id:
+		"meet":
+			return "Crossed paths with %s and immediately clicked." % partner_name
+		"spend_time":
+			var lines := [
+				"Split street food with %s until midnight." % partner_name,
+				"Walked through twilight streets laughing with %s." % partner_name,
+				"Lost track of time over coffee with %s." % partner_name,
+			]
+			return lines[idx]
+		"heart_to_heart":
+			var lines := [
+				"Had an honest late-night talk with %s — trust deepened." % partner_name,
+				"Opened up to %s about where you want life to go." % partner_name,
+				"Shared real fears and big dreams with %s." % partner_name,
+			]
+			return lines[idx]
+		"commit":
+			return "Made it official with %s!" % partner_name
+	return "Spent time with %s." % partner_name
 
 
 func _guard_event() -> bool:

@@ -476,6 +476,19 @@ func _test_advance_day() -> void:
 	var remeet_res := sim.relationship_action("meet", now_base)
 	_check(bool(remeet_res.get("ok", false)) and bool(state.run()["relationship"]["active"]), "can meet someone new after breakup")
 
+	# Verify Life Rank, Next Milestone, and Game Over + Legacy Scorecard
+	_check(int(sim.life_rank().get("tier", 0)) >= 2, "life_rank computes tier >= 2 with business")
+	_check(not sim.next_milestone().is_empty(), "next_milestone returns visible objective")
+	# Health Collapse: 1st day at 0 triggers ER warning; 2nd day at 0 ends life
+	state.run()["attributes"]["health"] = 0
+	sim.advance_day(now_base + 60)
+	_check(not sim.is_life_over(), "first day at 0 health triggers ER grace warning instead of instant death")
+	state.run()["attributes"]["health"] = 0
+	var collapse_res := sim.advance_day(now_base + 120)
+	_check(bool(collapse_res.get("life_over", false)) and sim.is_life_over(), "second day at 0 health triggers Game Over")
+	var legacy := sim.legacy_report()
+	_check(["S", "A", "B", "C", "F"].has(str(legacy.get("grade", ""))), "legacy_report assigns valid S-F grade")
+
 
 func _clean_test_dir() -> void:
 	var absolute := ProjectSettings.globalize_path(test_root)
