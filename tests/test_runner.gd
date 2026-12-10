@@ -38,6 +38,7 @@ func _run() -> void:
 	_test_advance_day()
 	_test_iteration1_retention()
 	_test_iteration2_polish()
+	_test_iteration2_progressive_ux()
 	print("")
 	if failed == 0:
 		print("RESULT: PASS — %d checks passed" % passed)
@@ -627,6 +628,88 @@ func _test_iteration2_polish() -> void:
 	var expected_exec := econ6.passive_per_day(s6) * 15 / 100
 	_check(int(pay_with_biz.get("exec_bonus", 0)) == expected_exec and expected_exec > 0, "Executive Dividend adds +15%% passive_per_day (%d)" % expected_exec)
 	_check(int(pay_with_biz.get("total", 0)) == pay_no_biz + expected_exec, "total shift pay includes Executive Dividend")
+
+	# 7. Progressive disclosure unlock_stage() progression 0 -> 1 -> 2 -> 3 -> 4
+	var t7 := _new_engine(607)
+	var sim7: SimulationEngine = t7["sim"]
+	var s7: GameState = t7["state"]
+	s7.run()["cash_paise"] = 100000 # ₹1,000 (ordinary start)
+	_check(sim7.unlock_stage() == 0, "fresh Day 1 starts at unlock_stage 0")
+	sim7.perform_action("side_hustle", now_base)
+	_check(sim7.unlock_stage() == 1, "first action unlocks stage 1 (+ DAY)")
+	sim7.advance_day(now_base + 60)
+	_check(sim7.unlock_stage() == 2, "Day 2 unlocks stage 2 (Workout, Self-Study & Career)")
+	sim7.advance_day(now_base + 120)
+	_check(sim7.unlock_stage() == 3, "Day 3 unlocks stage 3 (Empire & NEXT GOAL)")
+	sim7.advance_day(now_base + 180)
+	_check(sim7.unlock_stage() == 4, "Day 4 unlocks stage 4 (full game)")
+	s7.meta()["legacy"]["lives_completed"] = 1
+	var s8 := sim7.create_life("Veteran", "ordinary", 608, now_base, s7.meta())
+	_check(sim7.unlock_stage() == 4 and s8 != null, "reborn Life #2+ skips directly to unlock_stage 4")
+
+
+func _test_iteration2_progressive_ux() -> void:
+	# 1. Welcome Back 5-minute threshold & meaningful reward gate
+	var t := _new_engine(701)
+	var sim: SimulationEngine = t["sim"]
+	var s: GameState = t["state"]
+	s.run()["cash_paise"] = 100000
+	var s1m := sim.advance_to(now_base + 60, 60)
+	_check(not bool(s1m.get("offline_relevant", true)), "1-minute gap never triggers Welcome Back modal")
+	var s4m := sim.advance_to(now_base + 60 + 240, 300)
+	_check(not bool(s4m.get("offline_relevant", true)), "4-minute gap stays below 5-min Welcome Back threshold")
+	var s5m_small := sim.advance_to(now_base + 60 + 240 + 300, 300)
+	_check(not bool(s5m_small.get("offline_relevant", true)), "5-minute gap with tiny stipend (< ₹50) does not pop Welcome Back")
+	var s10m := sim.advance_to(now_base + 60 + 240 + 300 + 600, 300)
+	_check(bool(s10m.get("offline_relevant", false)), "10-minute gap triggers Welcome Back modal")
+
+	# 2. Stage-aware Chapter 1 / 2 / 3 milestones + opening feed badges
+	var t2 := _new_engine(702)
+	var sim2: SimulationEngine = t2["sim"]
+	var s2: GameState = t2["state"]
+	s2.run()["cash_paise"] = 100000
+	var m0 := sim2.next_milestone()
+	_check(str(m0.get("overline", "")) == "CHAPTER 1 · FIRST PAYCHECK", "Stage 0 milestone shows Chapter 1 First Paycheck")
+	var feed0: Array = s2.run().get("feed", [])
+	_check(feed0.size() >= 1 and not (feed0[0].get("badges", []) as Array).is_empty(), "create_life seeds arrival beat with inline badges")
+	sim2.apply_intro_choice("barista", now_base)
+	var feed_intro: Array = s2.run().get("feed", [])
+	_check(feed_intro.size() >= 2 and not (feed_intro[feed_intro.size() - 1].get("badges", []) as Array).is_empty(), "Day 1 intro choice appends second feed beat with badges")
+	sim2.work_shift(now_base)
+	var m1 := sim2.next_milestone()
+	_check(str(m1.get("overline", "")) == "CHAPTER 2 · UNLOCK TOMORROW" and bool(m1.get("ready", false)), "Stage 1 milestone shows gold Chapter 2 Unlock Tomorrow")
+	sim2.advance_day(now_base + 60)
+	var m2 := sim2.next_milestone()
+	_check(str(m2.get("overline", "")) == "CHAPTER 3 · BUILD YOUR EMPIRE", "Stage 2 milestone shows Chapter 3 Build Your Empire")
+
+	# 3. Guaranteed early narrative cadence: Day 1 Action #2, Day 2, and Day 3
+	var t3 := _new_engine(703)
+	var sim3: SimulationEngine = t3["sim"]
+	var s3: GameState = t3["state"]
+	s3.run()["cash_paise"] = 500000
+	db.balance["events"]["chance_bps"] = 3000
+	sim3.take_job("service_barista")
+	sim3.work_shift(now_base)
+	if not sim3.pending_event_view().is_empty():
+		sim3.resolve_event(0, now_base)
+		s3.run()["event_count"] = 0
+		s3.world()["event_cooldown"] = 0
+	s3.run()["energy_milli"] = 100000
+	sim3.work_shift(now_base)
+	var ev_d1 := sim3.pending_event_view()
+	_check(not ev_d1.is_empty() and SimulationEngine.EARLY_EVENT_IDS.has(str(ev_d1.get("id", ""))), "Day 1 Shift #2 triggers relatable early event (%s)" % str(ev_d1.get("id", "")))
+	sim3.resolve_event(0, now_base)
+	# Force cooldown high to prove Day 2 bypasses event_cooldown
+	s3.world()["event_cooldown"] = 3
+	var d2_res := sim3.advance_day(now_base + 60)
+	var ev_d2: Dictionary = d2_res.get("event", {})
+	_check(not ev_d2.is_empty() and SimulationEngine.EARLY_EVENT_IDS.has(str(ev_d2.get("id", ""))), "Day 2 force-triggers unseen early event bypassing cooldown (%s)" % str(ev_d2.get("id", "")))
+	sim3.resolve_event(0, now_base + 60)
+	s3.world()["event_cooldown"] = 3
+	var d3_res := sim3.advance_day(now_base + 120)
+	var ev_d3: Dictionary = d3_res.get("event", {})
+	_check(not ev_d3.is_empty() and SimulationEngine.EARLY_EVENT_IDS.has(str(ev_d3.get("id", ""))) and str(ev_d3.get("id", "")) != str(ev_d2.get("id", "")), "Day 3 force-triggers distinct unseen early event (%s)" % str(ev_d3.get("id", "")))
+	db.balance["events"]["chance_bps"] = 0
 
 
 func _clean_test_dir() -> void:

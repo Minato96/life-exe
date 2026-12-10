@@ -156,7 +156,7 @@ func continue_session() -> Dictionary:
 	simulation.ensure_defaults(state)
 	session_active = true
 	_paused = false
-	var summary := simulation.advance_to(now_unix(), 60)
+	var summary := simulation.advance_to(now_unix(), 300)
 	# Persist the advanced clock and settled pending bucket before the UI can
 	# display the summary. This is the core of idempotent offline progression.
 	var save_result := save_manager.save(state, now_unix())
@@ -178,7 +178,7 @@ func continue_session() -> Dictionary:
 func resume_from_background() -> void:
 	if not session_active or state == null:
 		return
-	var summary := simulation.advance_to(now_unix(), 60)
+	var summary := simulation.advance_to(now_unix(), 300)
 	var save_result := save_manager.save(state, now_unix())
 	if not save_result.get("ok", false):
 		save_status.emit(false, str(save_result.get("error", "Save failed")))
@@ -195,7 +195,7 @@ func tick(now_unix_value: int = -1) -> Dictionary:
 	if not session_active or state == null:
 		return {}
 	var now := now_unix_value if now_unix_value >= 0 else now_unix()
-	var summary := simulation.advance_to(now, 60)
+	var summary := simulation.advance_to(now, 300)
 	_emit_summary_side_effects(summary)
 	return summary
 
@@ -320,12 +320,22 @@ func max_energy_milli() -> int:
 	return simulation.max_energy_milli() if state != null else 100000
 
 
+func get_unlock_stage() -> int:
+	return simulation.unlock_stage() if state != null else 4
+
+
 func get_life_rank() -> Dictionary:
 	return simulation.life_rank() if state != null else {"tier": 1, "title": "Broke Teen", "next_title": "Hustler"}
 
 
 func get_next_milestone() -> Dictionary:
 	return simulation.next_milestone() if state != null else {}
+
+
+func append_feed(text: String, kind: String, badges: Array = []) -> void:
+	if state == null:
+		return
+	simulation.append_feed(text, kind, badges)
 
 
 func get_danger_warning() -> Dictionary:

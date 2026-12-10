@@ -8,6 +8,7 @@ extends RefCounted
 const DAY_SECONDS := 86400
 const MAX_FEED := 30
 const MAX_EVENT_HISTORY := 8
+const EARLY_EVENT_IDS := ["chai_stall_tip", "freelance_gig", "mentor_coffee", "old_friend", "street_festival", "gym_bro_bet"]
 
 var content: ContentDB
 var economy: EconomyService
@@ -135,7 +136,12 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 	var run := state.run()
 	run["energy_milli"] = max_energy_milli(state)
 	_update_peaks(true)
-	_feed("A new life begins. Age 18. Background: %s." % str(bg.get("name", "Unknown")), "system")
+	var start_cash := int(bg.get("cash_paise", 0))
+	_feed(
+		"Age 18 · %s — Stepping out with %s and a point to prove." % [str(bg.get("name", "Ordinary")), format_inr(start_cash)],
+		"system",
+		[{"text": "Age 18", "kind": "system"}, {"text": format_inr(start_cash), "kind": "wealth"}]
+	)
 	return state
 
 
@@ -276,7 +282,7 @@ func max_energy_milli(target: GameState = null) -> int:
 	return maxi(10000, base * (700 + health * 3) / 1000)
 
 
-func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionary:
+func advance_to(now_unix: int, summary_threshold_seconds: int = 300) -> Dictionary:
 	## Settle all elapsed time mathematically. This function is idempotent for
 	## the same `now_unix`: calling it twice cannot pay the interval twice.
 	if state == null:
@@ -415,9 +421,9 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 	summary["delayed_notes"] = delayed_notes
 	summary["achievements"] = achievements
 	summary["age"] = age_string()
-	var min_show := mini(summary_threshold_seconds, int(content.balance.get("offline_summary_min_seconds", 300)))
-	var has_reward := int(summary["net_pending_paise"]) > 0 or int(summary["energy_gained_milli"]) > 0 or not delayed_notes.is_empty()
-	summary["offline_relevant"] = is_offline_gap and elapsed >= min_show and has_reward
+	var min_show := maxi(300, int(content.balance.get("offline_summary_min_seconds", 300)))
+	var meaningful := int(summary["net_pending_paise"]) >= 5000 or elapsed >= 600 or not delayed_notes.is_empty()
+	summary["offline_relevant"] = is_offline_gap and elapsed >= min_show and meaningful
 	return summary
 
 
@@ -524,7 +530,12 @@ func advance_day(now_unix: int) -> Dictionary:
 	if not ended_now:
 		if int(world.get("event_cooldown", 0)) > 0:
 			world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
-		if world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
+		var cur_day := life_days()
+		if (cur_day == 1 or cur_day == 2) and world.get("pending_event", {}).is_empty():
+			var early_ev := _trigger_early_event(true)
+			if not early_ev.is_empty():
+				event_view = pending_event_view()
+		elif world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
 			var ev := _roll_event(4000)
 			if not ev.is_empty():
 				event_view = pending_event_view()
@@ -541,7 +552,12 @@ func advance_day(now_unix: int) -> Dictionary:
 		msg = "Day %d — Your block earned +%s overnight." % [day_num, format_inr(net_passive)]
 	if not day_notes.is_empty():
 		msg = "Day %d — %s." % [day_num, str(day_notes[0])]
-	_feed(msg, "warning" if not day_notes.is_empty() else "system")
+	var day_badges: Array = [{"text": "Day %d" % day_num, "kind": "system"}]
+	if streak_bonus_cash > 0:
+		day_badges.append({"text": "+" + format_inr(streak_bonus_cash), "kind": "wealth"})
+	elif net_passive > 0:
+		day_badges.append({"text": "+" + format_inr(net_passive), "kind": "wealth"})
+	_feed(msg, "warning" if not day_notes.is_empty() else "system", day_badges)
 	return {
 		"ok": true,
 		"message": msg,
@@ -622,7 +638,18 @@ func perform_action(action_id: String, now_unix: int) -> Dictionary:
 	if int(state.world().get("onboarding_step", 0)) == 0:
 		state.world()["onboarding_step"] = 1
 	var feed_label := _action_flavor(action_id, earn, lucky_break)
-	var outcome := _complete_effort(state, now_unix, feed_label, {"actions": 1})
+	var action_badges: Array = []
+	if earn > 0:
+		action_badges.append({"text": "+" + format_inr(earn), "kind": "wealth"})
+	if lucky_break:
+		action_badges.append({"text": "Lucky Break!", "kind": "achievement"})
+	var act_eff: Dictionary = def.get("effects", {})
+	if act_eff.get("attributes") is Dictionary:
+		for ak in act_eff["attributes"]:
+			var av := int(act_eff["attributes"][ak])
+			if av > 0 and action_badges.size() < 2:
+				action_badges.append({"text": "+%d %s" % [av, _pretty_key(str(ak))], "kind": "action"})
+	var outcome := _complete_effort(state, now_unix, feed_label, {"actions": 1}, action_badges)
 	var rank_up := _update_peaks()
 	var result := {
 		"ok": true,
@@ -698,7 +725,13 @@ func work_shift(now_unix: int) -> Dictionary:
 		_change_attribute(state, "happiness", mood_delta)
 	_ensure_goal_period(state, now_unix)
 	var exec_note := (" (incl. +%s Exec Bonus)" % format_inr(exec_bonus)) if exec_bonus > 0 else ""
-	var outcome := _complete_effort(state, now_unix, ("%sWorked as %s · +%s%s" % ["BONUS! " if lucky_break else "", str(job.get("title", "employee")), format_inr(salary), exec_note]), {"actions": 1, "work_shifts": 1})
+	var shift_badges: Array = [
+		{"text": "+" + format_inr(salary), "kind": "wealth"},
+		{"text": "+%d XP" % int(job.get("xp_gain", 0)), "kind": "career"},
+	]
+	if lucky_break:
+		shift_badges.append({"text": "Bonus!", "kind": "achievement"})
+	var outcome := _complete_effort(state, now_unix, ("%sWorked as %s · +%s%s" % ["BONUS! " if lucky_break else "", str(job.get("title", "employee")), format_inr(salary), exec_note]), {"actions": 1, "work_shifts": 1}, shift_badges)
 	return {
 		"ok": true,
 		"lucky_break": lucky_break,
@@ -752,7 +785,12 @@ func take_job(job_id: String) -> Dictionary:
 	if not status.get("ok", false):
 		return _failure("Not qualified yet: " + ", ".join(status.get("missing", [])))
 	state.run()["career"]["job_id"] = job_id
-	_feed("Hired as %s · %s/day." % [str(job.get("title", job_id)), format_inr(int(job.get("salary_paise_per_day", 0)))], "career")
+	var job_sal := int(job.get("salary_paise_per_day", 0))
+	_feed(
+		"Hired as %s · %s/day." % [str(job.get("title", job_id)), format_inr(job_sal)],
+		"career",
+		[{"text": "Hired", "kind": "career"}, {"text": format_inr(job_sal) + "/day", "kind": "wealth"}]
+	)
 	var achievements := _evaluate_achievements(state)
 	return {"ok": true, "message": "You are now a %s." % str(job.get("title", job_id)), "achievements": achievements, "goals": [], "event": {}}
 
@@ -1115,7 +1153,14 @@ func resolve_event(choice_index: int, now_unix: int) -> Dictionary:
 	var feed_line := "%s — %s" % [str(def.get("title", event_id)), str(choice.get("text", "Decided"))]
 	if not delta_summary_parts.is_empty():
 		feed_line += " (" + ", ".join(delta_summary_parts.slice(0, 3)) + ")"
-	_feed(feed_line, "event")
+	var ev_badges: Array = []
+	for d in deltas:
+		if ev_badges.size() >= 2:
+			break
+		var dk := str(d.get("kind", "event"))
+		var bkind := "wealth" if dk == "cash" else ("career" if dk == "xp" else ("warning" if not bool(d.get("positive", true)) else "event"))
+		ev_badges.append({"text": str(d.get("label", "")), "kind": bkind})
+	_feed(feed_line, "event", ev_badges)
 	_ensure_goal_period(state, now_unix)
 	var goals := _record_goal_metric(state, "events", 1, now_unix)
 	var achievements := _evaluate_achievements(state)
@@ -1148,6 +1193,43 @@ func _choice_availability(choice: Dictionary) -> Dictionary:
 			if int(state.run().get("attributes", {}).get(attr, 0)) < int(req["min_attributes"][attr]):
 				reasons.append("%s too low" % _pretty_key(attr))
 	return {"ok": reasons.is_empty(), "reasons": reasons}
+
+
+func _trigger_early_event(bypass_cooldown: bool = true) -> Dictionary:
+	var world := state.world()
+	if not world.get("pending_event", {}).is_empty():
+		return {}
+	var base_chance := int(content.balance.get("events", {}).get("chance_bps", 3000))
+	if base_chance <= 0:
+		return {}
+	if not bypass_cooldown and int(world.get("event_cooldown", 0)) > 0:
+		return {}
+	var history: Array = world.get("event_history", [])
+	var pool: Array = []
+	for eid in EARLY_EVENT_IDS:
+		if history.has(eid):
+			continue
+		var ev: Dictionary = content.event_by_id.get(eid, {})
+		if ev.is_empty():
+			continue
+		if _event_trigger_matches(ev.get("trigger", {})):
+			pool.append(ev)
+	if not pool.is_empty():
+		var attempt := int(world.get("event_attempt", 0)) + 1
+		world["event_attempt"] = attempt
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(state.run().get("seed", 1)) + attempt * 7919 + life_days() * 1013 + int(state.run().get("actions_taken", 0)) * 313
+		var chosen: Dictionary = pool[rng.randi_range(0, pool.size() - 1)]
+		world["event_miss_streak"] = 0
+		world["pending_event"] = {"id": str(chosen.get("id", "")), "triggered_sim_second": int(world.get("sim_seconds", 0))}
+		return chosen
+	var saved_cd := int(world.get("event_cooldown", 0))
+	if bypass_cooldown:
+		world["event_cooldown"] = 0
+	var fallback := _roll_event(10000)
+	if fallback.is_empty() and bypass_cooldown:
+		world["event_cooldown"] = saved_cd
+	return fallback
 
 
 func _roll_event(chance_override_bps: int = -1) -> Dictionary:
@@ -1418,7 +1500,10 @@ func _grant_goal(goal: Dictionary, period_label: String, completed: Array) -> vo
 	var reward := scaled_goal_reward(goal, is_weekly)
 	if reward > 0:
 		economy.earn_cash(state, reward, "%s goal: %s" % [period_label, str(goal.get("title", "Goal"))])
-	_feed("%s goal complete: %s (+%s)" % [period_label, str(goal.get("title", "Goal")), format_inr(reward)], "goal")
+	var g_badges: Array = [{"text": period_label + " Goal", "kind": "goal"}]
+	if reward > 0:
+		g_badges.push_front({"text": "+" + format_inr(reward), "kind": "wealth"})
+	_feed("%s goal complete: %s (+%s)" % [period_label, str(goal.get("title", "Goal")), format_inr(reward)], "goal", g_badges)
 	completed.append({"id": str(goal.get("id", "")), "title": str(goal.get("title", "Goal")), "period": period_label, "reward_paise": reward})
 
 
@@ -1464,7 +1549,10 @@ func _evaluate_achievements(target: GameState) -> Array:
 			var reward := int(def.get("reward_paise", 0))
 			if reward > 0:
 				economy.earn_cash(target, reward, "Achievement: " + str(def.get("title", id)))
-			_feed("Achievement unlocked: %s%s" % [str(def.get("title", id)), (" · +" + format_inr(reward)) if reward > 0 else ""], "achievement")
+			var a_badges: Array = [{"text": "Trophy", "kind": "achievement"}]
+			if reward > 0:
+				a_badges.push_front({"text": "+" + format_inr(reward), "kind": "wealth"})
+			_feed("Achievement unlocked: %s%s" % [str(def.get("title", id)), (" · +" + format_inr(reward)) if reward > 0 else ""], "achievement", a_badges)
 			unlocked.append(def)
 			changed = true
 	return unlocked
@@ -1540,7 +1628,6 @@ func apply_intro_choice(choice_id: String, now_unix: int) -> Dictionary:
 				deltas.append({"label": "Hired: Barista (₹700/day)", "positive": true, "kind": "xp"})
 			_change_attribute(state, "discipline", 2)
 			deltas.append({"label": "+2 Discipline", "positive": true, "kind": "attr"})
-			_feed("Day 1: Started your first job as a Barista (+₹700/day).", "career")
 		"gig":
 			choice_text = "Grab the Freelance Gig"
 			choice_desc = "You pulled an intense sprint for a local client and walked away with crisp cash in hand."
@@ -1550,7 +1637,11 @@ func apply_intro_choice(choice_id: String, now_unix: int) -> Dictionary:
 			deltas.append({"label": "+" + format_inr(150000), "positive": true, "kind": "cash"})
 			deltas.append({"label": "+2 Charisma", "positive": true, "kind": "attr"})
 			deltas.append({"label": "-15 EN", "positive": false, "kind": "energy"})
-			_feed("Day 1: Landed a quick freelance gig (+%s, +2 Charisma)." % format_inr(150000), "wealth")
+			_feed(
+				"Day 1: Landed a quick freelance gig (+%s, +2 Charisma)." % format_inr(150000),
+				"wealth",
+				[{"text": "+" + format_inr(150000), "kind": "wealth"}, {"text": "+2 Charisma", "kind": "action"}]
+			)
 		_:
 			choice_text = "Study & Sharpen Your Edge"
 			choice_desc = "You spent your 18th birthday mapping your future and sharpening your mind."
@@ -1560,7 +1651,11 @@ func apply_intro_choice(choice_id: String, now_unix: int) -> Dictionary:
 			deltas.append({"label": "+4 Intelligence", "positive": true, "kind": "attr"})
 			deltas.append({"label": "+3 Creativity", "positive": true, "kind": "attr"})
 			deltas.append({"label": "+2 Reputation", "positive": true, "kind": "attr"})
-			_feed("Day 1: Planned your path ahead (+4 Intel, +3 Creativity).", "action")
+			_feed(
+				"Day 1: Planned your path ahead (+4 Intel, +3 Creativity).",
+				"action",
+				[{"text": "+4 Intel", "kind": "career"}, {"text": "+3 Creativity", "kind": "action"}]
+			)
 	_ensure_goal_period(state, now_unix)
 	_update_peaks(true)
 	return {
@@ -1630,22 +1725,33 @@ func _group_indian(value: int) -> String:
 	return ",".join(parts)
 
 
-func _complete_effort(target: GameState, now_unix: int, feed_text: String, metrics: Dictionary) -> Dictionary:
+func _complete_effort(target: GameState, now_unix: int, feed_text: String, metrics: Dictionary, badges: Array = []) -> Dictionary:
 	target.run()["actions_taken"] = int(target.run().get("actions_taken", 0)) + 1
 	target.world()["event_cooldown"] = maxi(0, int(target.world().get("event_cooldown", 0)) - 1)
-	_feed(feed_text, "action")
+	_feed(feed_text, "action", badges)
 	_ensure_goal_period(target, now_unix)
 	var goals: Array = []
 	for metric in metrics:
 		goals.append_array(_record_goal_metric(target, str(metric), int(metrics[metric]), now_unix))
 	var achievements := _evaluate_achievements(target)
-	var event_def := _roll_event()
+	var event_def: Dictionary
+	if life_days() == 0 and int(target.run().get("actions_taken", 0)) == 2 and int(target.run().get("event_count", 0)) == 0 and target.world().get("pending_event", {}).is_empty():
+		event_def = _trigger_early_event(true)
+	else:
+		event_def = _roll_event()
 	return {"goals": goals, "achievements": achievements, "event": event_def}
 
 
-func _feed(text: String, kind: String) -> void:
+func append_feed(text: String, kind: String, badges: Array = []) -> void:
+	_feed(text, kind, badges)
+
+
+func _feed(text: String, kind: String, badges: Array = []) -> void:
 	var feed: Array = state.run().get("feed", [])
-	feed.append({"text": text, "kind": kind, "sim_day": life_days()})
+	var entry := {"text": text, "kind": kind, "sim_day": life_days()}
+	if not badges.is_empty():
+		entry["badges"] = badges
+	feed.append(entry)
 	while feed.size() > MAX_FEED:
 		feed.pop_front()
 	state.run()["feed"] = feed
@@ -1736,6 +1842,40 @@ func next_milestone() -> Dictionary:
 	var run := state.run()
 	var cash := economy.cash(state)
 	var nw := economy.net_worth(state)
+	var stage := unlock_stage()
+	var day := life_days()
+	if stage == 0:
+		var has_job := not str(run.get("career", {}).get("job_id", "")).is_empty()
+		var first_action := "Work Shift" if has_job else "Side Hustle"
+		return {
+			"id": "chapter_1",
+			"overline": "CHAPTER 1 · FIRST PAYCHECK",
+			"label": "Tap %s to earn your first pay & unlock + DAY" % first_action,
+			"pct": 20,
+			"ready": false,
+			"cta_tab": "life",
+			"cta_label": "",
+		}
+	if stage == 1:
+		return {
+			"id": "chapter_2",
+			"overline": "CHAPTER 2 · UNLOCK TOMORROW",
+			"label": "Tap + DAY below to rest & unlock Career, Workout & Self-Study",
+			"pct": 100,
+			"ready": true,
+			"cta_tab": "life",
+			"cta_label": "",
+		}
+	if stage == 2:
+		return {
+			"id": "chapter_3",
+			"overline": "CHAPTER 3 · BUILD YOUR EMPIRE",
+			"label": "Reach Day 3 or ₹10,000 cash to unlock the Empire tab",
+			"pct": clampi(maxi(day * 50, cash * 100 / 1000000), 25, 100),
+			"ready": false,
+			"cta_tab": "life",
+			"cta_label": "",
+		}
 	var has_job := not str(run.get("career", {}).get("job_id", "")).is_empty()
 	var biz := economy.owned_business_count(state)
 	var props := economy.property_count(state)
@@ -1903,9 +2043,29 @@ func _update_peaks(silent: bool = false) -> String:
 	if tier > int(run.get("highest_rank_tier", 1)):
 		run["highest_rank_tier"] = tier
 		if not silent:
-			_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement")
+			_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement", [{"text": "Rank Up!", "kind": "achievement"}])
 			return str(r.get("title", ""))
 	return ""
+
+
+func unlock_stage() -> int:
+	## Progressive Disclosure Stage (0..4) so Minute 0 is ultra-clean and unlocks naturally over Days 1-4.
+	if state == null:
+		return 4
+	var run := state.run()
+	var meta := state.meta()
+	var days := life_days()
+	var actions := int(run.get("actions_taken", 0))
+	var lives_done := int(meta.get("legacy", {}).get("lives_completed", 0))
+	if days >= 3 or economy.owned_business_count(state) >= 1 or actions >= 6 or lives_done >= 1:
+		return 4
+	if days >= 2 or economy.cash(state) >= 800000:
+		return 3
+	if days >= 1:
+		return 2
+	if actions >= 1:
+		return 1
+	return 0
 
 
 func preview_legacy_points() -> Dictionary:

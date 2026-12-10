@@ -35,6 +35,9 @@ func play(sound: String) -> void:
 	if _players.has(sound):
 		var player: AudioStreamPlayer = _players[sound]
 		player.play()
+	elif sound == "achievement" and _players.has("success"):
+		var fallback: AudioStreamPlayer = _players["success"]
+		fallback.play()
 
 
 func music_enabled(enabled: bool) -> void:
