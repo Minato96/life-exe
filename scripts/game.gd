@@ -107,9 +107,35 @@ func has_active_session() -> bool:
 	return session_active and state != null
 
 
+func get_legacy_info() -> Dictionary:
+	var leg: Dictionary = {}
+	if state != null:
+		leg = state.meta().get("legacy", {})
+	elif save_manager.has_save():
+		var loaded := save_manager.load_state()
+		if loaded.get("ok", false):
+			var s: GameState = loaded["state"]
+			leg = s.meta().get("legacy", {})
+	var lp := int(leg.get("legacy_points", 0))
+	return {
+		"legacy_points": lp,
+		"legacy_bonus_pct": mini(500, lp * 5),
+		"lives_completed": int(leg.get("lives_completed", 0)),
+		"best_grade": str(leg.get("best_grade", "")),
+	}
+
+
 func new_life(player_name: String, background_id: String) -> Dictionary:
+	var prev_meta: Dictionary = {}
+	if state != null:
+		prev_meta = state.meta().duplicate(true)
+	elif save_manager.has_save():
+		var loaded := save_manager.load_state()
+		if loaded.get("ok", false):
+			var prev_state: GameState = loaded["state"]
+			prev_meta = prev_state.meta().duplicate(true)
 	var seed_value := int(Time.get_unix_time_from_system()) ^ int(Time.get_ticks_usec()) ^ randi()
-	state = simulation.create_life(player_name, background_id, seed_value, now_unix())
+	state = simulation.create_life(player_name, background_id, seed_value, now_unix(), prev_meta)
 	session_active = true
 	_paused = false
 	_tick_accum = 0.0
@@ -143,6 +169,9 @@ func continue_session() -> Dictionary:
 	session_started_emit()
 	if bool(summary.get("offline_relevant", false)):
 		offline_settled.emit(payload)
+	var pev := simulation.pending_event_view()
+	if not pev.is_empty():
+		event_opened.emit(pev)
 	return {"ok": true, "message": "Life loaded.", "summary": payload}
 
 
@@ -157,6 +186,9 @@ func resume_from_background() -> void:
 	state_changed.emit()
 	if bool(summary.get("offline_relevant", false)):
 		offline_settled.emit(_offline_payload(summary))
+	var pev := simulation.pending_event_view()
+	if not pev.is_empty():
+		event_opened.emit(pev)
 
 
 func tick(now_unix_value: int = -1) -> Dictionary:
@@ -308,6 +340,18 @@ func get_legacy_report() -> Dictionary:
 	return simulation.legacy_report() if state != null else {}
 
 
+func preview_legacy_points() -> Dictionary:
+	return simulation.preview_legacy_points() if state != null else {}
+
+
+func partner_dialogue() -> String:
+	return simulation.partner_dialogue() if state != null else ""
+
+
+func effective_shift_pay_paise() -> Dictionary:
+	return simulation.effective_shift_pay_paise() if state != null else {"base_pay": 0, "exec_bonus": 0, "total": 0}
+
+
 func complete_onboarding() -> void:
 	if state == null:
 		return
@@ -354,6 +398,11 @@ func _run_intent(intent: Callable) -> Dictionary:
 
 func _handle_outcome(outcome: Dictionary) -> void:
 	if not outcome.get("ok", false):
+		var pev := simulation.pending_event_view()
+		if not pev.is_empty():
+			event_opened.emit(pev)
+			state_changed.emit()
+			return
 		toast.emit(str(outcome.get("message", "Action unavailable.")), "error")
 		state_changed.emit()
 		return

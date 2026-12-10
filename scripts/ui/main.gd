@@ -70,6 +70,18 @@ const EVENT_ART := {
 	"course_discount": "res://assets/illustrations/events/event_training.webp",
 	"rent_notice": "res://assets/illustrations/events/event_setback.webp",
 	"street_festival": "res://assets/illustrations/events/event_celebration.webp",
+	"chai_stall_tip": "res://assets/illustrations/events/event_opportunity.webp",
+	"wifi_outage": "res://assets/illustrations/events/event_setback.webp",
+	"wedding_invite": "res://assets/illustrations/events/event_celebration.webp",
+	"gym_bro_bet": "res://assets/illustrations/events/event_health.webp",
+	"office_fridge_thief": "res://assets/illustrations/events/event_employee.webp",
+	"side_hustle_viral_reel": "res://assets/illustrations/events/event_celebration.webp",
+	"angel_elevator_pitch": "res://assets/illustrations/events/event_opportunity.webp",
+	"tax_season_panic": "res://assets/illustrations/events/event_setback.webp",
+	"intern_breaks_prod": "res://assets/illustrations/events/event_employee.webp",
+	"neighbor_startup_rival": "res://assets/illustrations/events/event_competition.webp",
+	"midnight_street_food": "res://assets/illustrations/events/event_family.webp",
+	"mentor_award_nomination": "res://assets/illustrations/events/event_celebration.webp",
 }
 const AVATAR_ART := [
 	"res://assets/illustrations/avatars/avatar_01.webp",
@@ -191,6 +203,7 @@ var _snap_day := -1
 var _snap_xp := -1
 var _snap_attrs: Dictionary = {}
 var _snap_skills: Dictionary = {}
+var _event_opened_msec := 0
 
 
 func _ready() -> void:
@@ -559,6 +572,18 @@ func _show_title() -> void:
 	tagline.add_theme_color_override("font_color", UITheme.GOLD_BRIGHT)
 	outer.add_child(tagline)
 
+	var leg_info := game.get_legacy_info()
+	if int(leg_info.get("legacy_points", 0)) > 0:
+		var lp_center := CenterContainer.new()
+		outer.add_child(lp_center)
+		var lp_pill := PanelContainer.new()
+		lp_pill.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.GOLD, UITheme.GOLD_LIP, 18, 16, 6, 4))
+		var lp_lbl := _label("★ %d LP  ·  +%d%% All Earnings" % [int(leg_info["legacy_points"]), int(leg_info["legacy_bonus_pct"])], "Overline")
+		lp_lbl.add_theme_font_size_override("font_size", 16)
+		lp_lbl.add_theme_color_override("font_color", UITheme.ACCENT_DARK)
+		lp_pill.add_child(lp_lbl)
+		lp_center.add_child(lp_pill)
+
 	var spacer_sky := Control.new()
 	spacer_sky.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(spacer_sky)
@@ -637,6 +662,12 @@ func _show_game_shell() -> void:
 	if not get_viewport().size_changed.is_connected(_apply_safe_area):
 		get_viewport().size_changed.connect(_apply_safe_area)
 	_shell_root.visible = true
+	if game != null and game.has_active_session() and _header_cash != null:
+		var init_cash := game.economy.cash(game.state)
+		var init_cur := str(game.state.meta().get("currency", "INR"))
+		var init_rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
+		_display_cash_value = float(init_cash)
+		_header_cash.text = Money.format(init_cash, init_cur, init_rates)
 	_refresh_header()
 	_refresh_nav()
 	_refresh_tab()
@@ -959,9 +990,13 @@ func _refresh_header() -> void:
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
 	var cash_paise := int(run.get("cash_paise", 0))
 	var target := float(cash_paise)
-	if is_equal_approx(_display_cash_value, 0.0):
+	if _snap_cash_paise < 0 or is_equal_approx(_display_cash_value, 0.0):
+		if _cash_tween != null and _cash_tween.is_valid():
+			_cash_tween.kill()
 		_display_cash_value = target
-	_update_cash_display(target, currency, rates)
+		_header_cash.text = Money.format(cash_paise, currency, rates)
+	else:
+		_update_cash_display(target, currency, rates)
 	if _header_age != null and is_instance_valid(_header_age):
 		_header_age.text = "Age %s  ·  Day %d" % [game.get_age_string(), game.get_life_days() + 1]
 	var max_energy: int = game.max_energy_milli()
@@ -1160,8 +1195,8 @@ func _build_life_tab() -> void:
 		mv.add_child(_colored_bar(int(milestone.get("pct", 0)), 100, UITheme.GOLD if is_ready else UITheme.ACCENT, 12))
 		_content.add_child(m_card)
 
-	# 2b. 3-STEP LIGHTWEIGHT SPOTLIGHT CUE (Days 1-2 only)
-	if ob_step < 3:
+	# 2b. 3-STEP LIGHTWEIGHT SPOTLIGHT CUE (Days 1-2 only, cleared once any business is owned)
+	if ob_step < 3 and game.economy.owned_business_count(state) == 0:
 		var cue_text := ""
 		match ob_step:
 			0:
@@ -1192,13 +1227,13 @@ func _build_life_tab() -> void:
 	grid.add_child(_quick_work_tile(job, run, currency, rates, ob_step == 0 and not job.is_empty()))
 	if actions_by_id.has("self_study"):
 		var ss: Dictionary = actions_by_id["self_study"]
-		grid.add_child(_toy_action_tile(ss, "Self-Study", "+2 Intel · -%s EN" % Money.compact_energy(int(ss.get("energy_milli", 12000))), "StudyButton", false))
+		grid.add_child(_toy_action_tile(ss, "Self-Study", "+5 Intel · -%s EN" % Money.compact_energy(int(ss.get("energy_milli", 14000))), "StudyButton", false))
 	if actions_by_id.has("exercise"):
 		var ex: Dictionary = actions_by_id["exercise"]
-		grid.add_child(_toy_action_tile(ex, "Workout", "+3 Health · -%s EN" % Money.compact_energy(int(ex.get("energy_milli", 14000))), "HealthButton", int(attrs.get("health", 100)) <= 30))
+		grid.add_child(_toy_action_tile(ex, "Workout", "+6 Health · -%s EN" % Money.compact_energy(int(ex.get("energy_milli", 16000))), "HealthButton", int(attrs.get("health", 100)) <= 30))
 	if actions_by_id.has("network"):
 		var nw: Dictionary = actions_by_id["network"]
-		grid.add_child(_toy_action_tile(nw, "Socialize", "+2 Charisma · -%s EN" % Money.compact_energy(int(nw.get("energy_milli", 12000))), "SocialButton", false))
+		grid.add_child(_toy_action_tile(nw, "Socialize", "+5 Charisma · -%s EN" % Money.compact_energy(int(nw.get("energy_milli", 14000))), "SocialButton", false))
 	_content.add_child(grid)
 
 	# 4b. COMPACT 2-PILL BONUS STRIP (Side Hustle + Volunteer)
@@ -1206,13 +1241,41 @@ func _build_life_tab() -> void:
 	bonus_row.add_theme_constant_override("separation", 10)
 	if actions_by_id.has("side_hustle"):
 		var sh: Dictionary = actions_by_id["side_hustle"]
-		var sh_tag := "+" + Money.format(int(sh.get("earn_paise", 50000)), currency, rates)
+		var sh_earn := int(sh.get("earn_paise", 50000)) * (100 + game.simulation.legacy_bonus_pct()) / 100
+		var sh_tag := "+" + Money.format(sh_earn, currency, rates)
 		bonus_row.add_child(_bonus_strip_pill(sh, "Side Hustle", sh_tag, UITheme.ACCENT_TINT, UITheme.ACCENT, UITheme.ACCENT_LIP, ob_step == 0 and job.is_empty()))
 	if actions_by_id.has("volunteer"):
 		var vol: Dictionary = actions_by_id["volunteer"]
-		bonus_row.add_child(_bonus_strip_pill(vol, "Volunteer", "+3 Rep", UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP, false))
+		bonus_row.add_child(_bonus_strip_pill(vol, "Volunteer", "+6 Rep", UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP, false))
 	if bonus_row.get_child_count() > 0:
 		_content.add_child(bonus_row)
+
+	# 4c. LEGACY & REBIRTH CARD (Surfaced on Life Tab at Rank >= 4 so prestige is unmistakable!)
+	if int(rank.get("tier", 1)) >= 4 and not game.is_life_over():
+		var lp_prev: Dictionary = game.preview_legacy_points()
+		var lp_gain := int(lp_prev.get("lp_earned", 1))
+		var bonus_after := int(lp_prev.get("bonus_pct_after", 5))
+		var lp_grade := str(lp_prev.get("grade", "B"))
+		var leg_card := _accent_card(UITheme.GOLD, UITheme.PANEL_WARM)
+		var lv := _vbox(10)
+		leg_card.add_child(lv)
+		var l_over := _label("★ LEGACY READY  ·  GRADE %s" % lp_grade, "Overline")
+		l_over.add_theme_color_override("font_color", UITheme.GOLD_LIP)
+		lv.add_child(l_over)
+		lv.add_child(_wrapped("Retiring now awards +%d Legacy Points (+%d%% permanent earnings next life)." % [lp_gain, bonus_after], 19, UITheme.TEXT))
+		var ret_lp_btn := _button("★ Retire & Claim +%d LP" % lp_gain, "GoldButton", 74)
+		ret_lp_btn.pressed.connect(func():
+			_confirm(
+				"Retire & Start Next Life?",
+				"End this run now to claim +%d Legacy Points (+%d%% permanent earnings in your next life) and see your Legacy Scorecard." % [lp_gain, bonus_after],
+				"Claim +%d LP & Retire" % lp_gain,
+				func(): game.retire_now(),
+				false,
+				true
+			)
+		)
+		lv.add_child(ret_lp_btn)
+		_content.add_child(leg_card)
 
 	# 5. CHUNKY CANDY VITALS + SOLID PASTEL TRAIT PILLS
 	var vitals_card := _card()
@@ -1313,6 +1376,16 @@ func _build_character_stage(run: Dictionary, state: GameState, job_title: String
 	rank_lbl.add_theme_color_override("font_color", UITheme.ACCENT_DARK)
 	rank_pill.add_child(rank_lbl)
 	top_pills.add_child(rank_pill)
+
+	var total_lp := int(state.meta().get("legacy", {}).get("legacy_points", 0))
+	if total_lp > 0:
+		var lp_badge := PanelContainer.new()
+		lp_badge.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.PURPLE_TINT, UITheme.PURPLE, 16, 10, 5, 3))
+		var lp_lbl := _label("★ %d LP (+%d%%)" % [total_lp, game.simulation.legacy_bonus_pct()], "Overline")
+		lp_lbl.add_theme_font_size_override("font_size", 13)
+		lp_lbl.add_theme_color_override("font_color", UITheme.PURPLE_LIP)
+		lp_badge.add_child(lp_lbl)
+		top_pills.add_child(lp_badge)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1429,16 +1502,29 @@ func _quick_work_tile(job: Dictionary, run: Dictionary, currency: String, rates:
 	var tag_text := "Find Role →"
 	var title_text := "Get a Job"
 	if has_job:
+		var shifts_today := int(run.get("shifts_today", 0))
 		var cost := int(job.get("energy_cost_milli", 0))
-		var base_sal := int(job.get("salary_paise_per_day", 0))
 		var s_pct := game.simulation.streak_bonus_pct()
-		var eff_sal := base_sal * (100 + s_pct) / 100
-		can_work = int(run.get("energy_milli", 0)) >= cost
-		title_text = "Work Shift"
-		tag_text = "+%s%s · -%s EN" % [Money.format(eff_sal, currency, rates), (" 🔥" if s_pct > 0 else ""), Money.compact_energy(cost)]
-		if not can_work:
+		var pay_info := game.effective_shift_pay_paise()
+		var eff_sal := int(pay_info.get("total", int(job.get("salary_paise_per_day", 0))))
+		var has_exec := int(pay_info.get("exec_bonus", 0)) > 0
+		if shifts_today >= 3:
+			title_text = "Done 3/3 · Tap + DAY"
+			tag_text = "All shifts complete today"
 			btn.modulate = Color(1, 1, 1, 0.58)
-		btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
+			btn.pressed.connect(func():
+				if _dock_day_btn != null and is_instance_valid(_dock_day_btn):
+					_pulse_control(_dock_day_btn, 1.08)
+				_show_toast("3/3 shifts done today — tap + DAY to rest & reset!", "info")
+			)
+		else:
+			can_work = int(run.get("energy_milli", 0)) >= cost
+			title_text = "Work Shift (%d/3)" % shifts_today
+			var flair := " ⚡" if has_exec else (" 🔥" if s_pct > 0 else "")
+			tag_text = "+%s%s · -%s EN" % [Money.format(eff_sal, currency, rates), flair, Money.compact_energy(cost)]
+			if not can_work:
+				btn.modulate = Color(1, 1, 1, 0.58)
+			btn.pressed.connect(func(): _after_result(game.work_shift(), "cash"))
 	else:
 		btn.pressed.connect(func():
 			_career_subtab = "jobs"
@@ -2106,8 +2192,10 @@ func _build_business_tab() -> void:
 	for biz in content.businesses:
 		_content.add_child(_plot_tile(biz, state, currency, rates))
 
-	# Quiet gameplay footnote (no heavy card border)
-	var foot := _wrapped("Every real minute simulates one day. Net profits collect in your vault automatically, including up to 24 hours offline.", 19, UITheme.DIM)
+	# Quiet gameplay footnote (dynamic offline cap & rate)
+	var off_hrs := int(content.balance.get("offline_cap_hours", 6))
+	var off_pct := int(content.balance.get("offline_efficiency_bps", 3500)) / 100
+	var foot := _wrapped("Every real minute simulates one day. Net profits collect in your vault automatically, including up to %d real hours offline (%d%% vault rate)." % [off_hrs, off_pct], 19, UITheme.DIM)
 	_content.add_child(foot)
 
 
@@ -2139,12 +2227,12 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	var display_tier := maxi(level, 1)
 	var net := 0
 	if owned:
-		net = game.economy.business_net_for(biz, biz_state)
+		net = game.economy.business_net_for(biz, biz_state, state)
 	else:
 		var projected := biz_state.duplicate(true)
 		projected["owned"] = true
 		projected["reputation"] = int(biz.get("base_reputation", 0))
-		net = game.economy.business_net_for(biz, projected)
+		net = game.economy.business_net_for(biz, projected, state)
 
 	var panel := PanelContainer.new()
 	var card_sb := UITheme.toy_card(UITheme.PANEL, UITheme.GOLD if owned else UITheme.BORDER, UITheme.GOLD_PRESS if owned else UITheme.BORDER_LIP, 26, 0, 12)
@@ -2247,6 +2335,22 @@ func _plot_tile(biz: Dictionary, state: GameState, currency: String, rates: Dict
 	tier_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_col.add_child(tier_sub)
 
+	if game.economy.has_career_synergy(state, biz_id):
+		var syn_row := HBoxContainer.new()
+		name_col.add_child(syn_row)
+		syn_row.add_child(_pill_badge("⚡ +20% Career Synergy", UITheme.ACCENT))
+	else:
+		var syn_hints := {
+			"freelance_agency": "Synergy: Creative / Entrepreneurship",
+			"retail_store": "Synergy: Service / Business / Finance",
+			"software_startup": "Synergy: Tech / Finance / Entrepreneurship",
+		}
+		if syn_hints.has(biz_id):
+			var sh_lbl := _label(str(syn_hints[biz_id]), "Tiny")
+			sh_lbl.add_theme_font_size_override("font_size", 15)
+			sh_lbl.add_theme_color_override("font_color", UITheme.DIM)
+			name_col.add_child(sh_lbl)
+
 	if owned:
 		var staff: Array = biz_state.get("employees", [])
 		if not staff.is_empty():
@@ -2346,14 +2450,17 @@ func _show_business_hq(biz_id: String) -> void:
 	var hero_art := _clipped_image_box(_plot_art_path(biz_id, display_tier), 320, 22)
 	body.add_child(hero_art)
 
-	# Architectural Stage Ribbon
+	# Architectural Stage Ribbon (Base owned = Stage 1; ups.size() upgrades -> Stage ups.size()+1)
+	var ups_all: Array = biz.get("upgrades", [])
+	var current_stage := level + 1
+	var total_stages := ups_all.size() + 1
 	var stage_row := HBoxContainer.new()
 	stage_row.add_theme_constant_override("separation", 10)
-	var stage_lbl := _label(("STAGE %d OF 5  ·  %s" % [display_tier, _current_tier_name(biz, level).to_upper()]) if owned else "AVAILABLE VENTURE", "Overline")
+	var stage_lbl := _label(("STAGE %d OF %d  ·  %s" % [current_stage, total_stages, _current_tier_name(biz, level).to_upper()]) if owned else "AVAILABLE VENTURE", "Overline")
 	stage_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_row.add_child(stage_lbl)
 	if owned:
-		stage_row.add_child(_growth_pips(display_tier, 5))
+		stage_row.add_child(_growth_pips(current_stage, total_stages))
 	body.add_child(stage_row)
 	body.add_child(_wrapped(str(biz.get("description", "")), 20, UITheme.MUTED))
 
@@ -2424,6 +2531,7 @@ func _show_business_hq(biz_id: String) -> void:
 	if level < ups.size():
 		var upgrade: Dictionary = ups[level]
 		var next_level := level + 1
+		var next_stage := current_stage + 1
 		var up_card := _card("PanelSunken")
 		var uv := _vbox(12)
 		up_card.add_child(uv)
@@ -2435,14 +2543,14 @@ func _show_business_hq(biz_id: String) -> void:
 		uinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		uinfo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		up_head.add_child(uinfo)
-		uinfo.add_child(_label("NEXT EVOLUTION  ·  LV %d" % next_level, "Overline"))
+		uinfo.add_child(_label("NEXT EVOLUTION  ·  STAGE %d" % next_stage, "Overline"))
 		var uname := _label(str(upgrade.get("name", "Upgrade")), "SerifSmall")
 		uname.add_theme_font_size_override("font_size", 32)
 		uinfo.add_child(uname)
 		uinfo.add_child(_wrapped(str(upgrade.get("description", "")), 18, UITheme.IVORY))
-		uinfo.add_child(_wrapped("+%s/day revenue  ·  +%d reputation" % [Money.format(int(upgrade.get("revenue_bonus_paise_per_day", 0)), currency, rates), int(upgrade.get("reputation_bonus", 0))], 18, UITheme.ACCENT))
+		uinfo.add_child(_wrapped("+%s/day revenue  ·  +%d reputation" % [Money.format(int(upgrade.get("revenue_bonus_paise_per_day", 0)), currency, rates), int(upgrade.get("reputation_bonus", 0))], 18, UITheme.ACCENT_LIP))
 
-		var up_btn := _button("Expand to Stage %d  ·  %s" % [next_level, Money.format(int(upgrade.get("cost_paise", 0)), currency, rates)], "GoldButton", 82)
+		var up_btn := _button("Expand to Stage %d  ·  %s" % [next_stage, Money.format(int(upgrade.get("cost_paise", 0)), currency, rates)], "GoldButton", 82)
 		up_btn.disabled = game.economy.cash(state) < int(upgrade.get("cost_paise", 0))
 		up_btn.pressed.connect(func():
 			var result := game.upgrade_business(biz_id)
@@ -2567,13 +2675,21 @@ func _build_wealth_tab() -> void:
 	shead.add_child(_pill_badge("%.1f%% APY" % (float(annual) / 100.0), UITheme.BLUE))
 	sv.add_child(_wrapped("Earn steady daily interest on idle cash while keeping it ready to withdraw anytime.", 20, UITheme.MUTED))
 	var sbtns := HBoxContainer.new()
-	sbtns.add_theme_constant_override("separation", 10)
+	sbtns.add_theme_constant_override("separation", 8)
 	sv.add_child(sbtns)
-	var dep := _button("Deposit All Cash", "SecondaryButton", 76)
-	dep.disabled = int(run.get("cash_paise", 0)) <= 0
-	dep.pressed.connect(func(): _after_result(game.deposit_savings(int(run.get("cash_paise", 0))), "cash"))
+	var cur_cash_p := int(run.get("cash_paise", 0))
+	var dep50 := _button("Deposit 50%", "SecondaryButton", 74)
+	dep50.add_theme_font_size_override("font_size", 19)
+	dep50.disabled = cur_cash_p < 200
+	dep50.pressed.connect(func(): _after_result(game.deposit_savings(cur_cash_p / 2), "cash"))
+	sbtns.add_child(dep50)
+	var dep := _button("Deposit All", "GhostButton", 74)
+	dep.add_theme_font_size_override("font_size", 19)
+	dep.disabled = cur_cash_p <= 0
+	dep.pressed.connect(func(): _after_result(game.deposit_savings(cur_cash_p), "cash"))
 	sbtns.add_child(dep)
-	var wd := _button("Withdraw All", "GhostButton", 76)
+	var wd := _button("Withdraw All", "GhostButton", 74)
+	wd.add_theme_font_size_override("font_size", 19)
 	wd.disabled = int(run.get("savings_paise", 0)) <= 0
 	wd.pressed.connect(func(): _after_result(game.withdraw_savings(int(run.get("savings_paise", 0))), "cash"))
 	sbtns.add_child(wd)
@@ -2781,11 +2897,17 @@ func _build_relationships_tab() -> void:
 	compat_lbl.add_theme_color_override("font_color", Color("#FFFBEB"))
 	info.add_child(compat_lbl)
 
-	# Body: Affection & Trust Meters + Warm Narrative Moment Actions
+	# Body: Living Partner Quote + Affection & Trust Meters + Warm Narrative Moment Actions
 	var pm := _plinth_margin()
 	outer.add_child(pm)
 	var v := _vbox(16)
 	pm.add_child(v)
+
+	var p_quote := game.partner_dialogue()
+	if not p_quote.is_empty():
+		var q_box := _card("PanelSunken")
+		q_box.add_child(_wrapped("💬  " + p_quote, 19, UITheme.TEXT))
+		v.add_child(q_box)
 
 	v.add_child(_labeled_bar("Affection", affection, 100, UITheme.CORAL))
 	v.add_child(_labeled_bar("Trust", trust, 100, UITheme.BLUE))
@@ -3302,6 +3424,7 @@ func _show_event(view: Dictionary) -> void:
 	if _modal_open and _modal_kind == "event":
 		return
 	_modal_kind = "event"
+	_event_opened_msec = Time.get_ticks_msec()
 	var body := _modal_shell(str(view.get("title", "A Moment in Life")), "Every choice leaves a mark.", 770, false)
 	var event_id := str(view.get("id", ""))
 	var event_art := str(EVENT_ART.get(event_id, HERO_ART))
@@ -3312,17 +3435,26 @@ func _show_event(view: Dictionary) -> void:
 	for choice in choices:
 		var idx := int(choice.get("index", 0))
 		var desc := str(choice.get("description", ""))
+		var affects: Array = choice.get("affects", [])
+		if not affects.is_empty():
+			var tag_strs: Array[String] = []
+			for a in affects:
+				tag_strs.append(str(a))
+			desc += "\nTouches: " + " · ".join(tag_strs)
 		var reasons: Array = choice.get("reasons", [])
 		if not reasons.is_empty():
 			desc += "  ·  Unavailable: " + ", ".join(reasons)
 		var available := bool(choice.get("available", false))
-		var btn := _rich_button(str(choice.get("text", "Choose")), desc, "ChoiceButton" if available else "GhostButton", 104, false)
+		var btn := _rich_button(str(choice.get("text", "Choose")), desc, "ChoiceButton" if available else "GhostButton", 112, false)
 		btn.disabled = not available
 		btn.pressed.connect(_choose_event.bind(idx))
 		body.add_child(btn)
 
 
 func _choose_event(index: int) -> void:
+	var is_headless := DisplayServer.get_name().to_lower().find("headless") != -1
+	if not is_headless and Time.get_ticks_msec() - _event_opened_msec < 250:
+		return
 	var result: Dictionary = game.resolve_event(index)
 	if not result.get("ok", false):
 		_show_toast(str(result.get("message", "Choice failed.")), "error")
@@ -3385,30 +3517,44 @@ func _show_offline(payload: Dictionary) -> void:
 	_modal_kind = "offline"
 	var currency := str(game.state.meta().get("currency", "INR"))
 	var rates: Dictionary = content.balance.get("currency", {}).get("rates_to_inr", {})
-	var elapsed := float(summary.get("elapsed_game_days", 0.0))
-	var body := _modal_shell("Welcome Back", "The city kept turning while you were away.", 940)
+	var elapsed_sec := int(summary.get("elapsed_real_seconds", 0))
+	var hrs := elapsed_sec / 3600
+	var mins := (elapsed_sec % 3600) / 60
+	var away_badge := ("%dh %dm" % [hrs, mins]) if hrs > 0 else ("%dm" % maxi(1, mins))
+	if bool(summary.get("capped", false)):
+		away_badge += " (capped)"
+	var body := _modal_shell("Welcome Back", "Your vault filled up while you were away.", 820)
 
-	body.add_child(_clipped_scene_banner("res://assets/illustrations/events/event_celebration.webp", 190, "While You Were Away", "", "", Money.days_label(elapsed), 20))
+	body.add_child(_clipped_scene_banner("res://assets/illustrations/events/event_celebration.webp", 180, "While You Were Away", "", "", away_badge, 20))
 
 	var pending_paise := int(payload.get("pending_paise", 0))
 	var large := _label("+" + Money.format(pending_paise, currency, rates), "H1")
-	large.add_theme_font_size_override("font_size", 66)
+	large.add_theme_font_size_override("font_size", 64)
 	large.add_theme_color_override("font_color", UITheme.GOLD_LIP)
 	body.add_child(large)
-	body.add_child(_label("Ready to collect from your empire vault", "Muted"))
+	body.add_child(_label("Ready to collect from your vault (0 days aged)", "Muted"))
 
 	# Clean editorial receipt card
 	var receipt := _card("PanelSunken")
 	var rv := _vbox(10)
 	receipt.add_child(rv)
-	var rows := [
-		["Business Revenue", "+" + Money.format(int(summary.get("business_revenue_paise", 0)), currency, rates), UITheme.ACCENT],
-		["Operating Costs", "-" + Money.format(int(summary.get("business_operating_paise", 0)), currency, rates), UITheme.CORAL],
-		["Team Wages", "-" + Money.format(int(summary.get("wages_paise", 0)), currency, rates), UITheme.CORAL],
-		["Property Net", Money.format(int(summary.get("property_rent_paise", 0)) - int(summary.get("property_maintenance_paise", 0)), currency, rates), UITheme.GOLD],
-		["Savings Interest", "+" + Money.format(int(summary.get("savings_interest_paise", 0)), currency, rates), UITheme.BLUE],
-		["Energy Restored", "+" + Money.compact_energy(int(summary.get("energy_gained_milli", 0))) + " EN", UITheme.ACCENT],
-	]
+	var rows: Array = []
+	var stipend_paise := int(summary.get("offline_stipend_paise", 0))
+	if stipend_paise > 0:
+		var slabel := str(summary.get("offline_stipend_label", "Auto-Shift Stipend"))
+		rows.append([slabel, "+" + Money.format(stipend_paise, currency, rates), UITheme.ACCENT_LIP])
+	var biz_rev := int(summary.get("business_revenue_paise", 0))
+	if biz_rev > 0:
+		rows.append(["Business Revenue", "+" + Money.format(biz_rev, currency, rates), UITheme.ACCENT_LIP])
+		rows.append(["Operating Costs", "-" + Money.format(int(summary.get("business_operating_paise", 0)), currency, rates), UITheme.CORAL_LIP])
+		rows.append(["Team Wages", "-" + Money.format(int(summary.get("wages_paise", 0)), currency, rates), UITheme.CORAL_LIP])
+	var prop_net := int(summary.get("property_rent_paise", 0)) - int(summary.get("property_maintenance_paise", 0))
+	if prop_net != 0:
+		rows.append(["Property Net", Money.format(prop_net, currency, rates), UITheme.GOLD_LIP])
+	var sav_int := int(summary.get("savings_interest_paise", 0))
+	if sav_int > 0:
+		rows.append(["Savings Interest", "+" + Money.format(sav_int, currency, rates), UITheme.BLUE_LIP])
+	rows.append(["Energy Restored", "+" + Money.compact_energy(int(summary.get("energy_gained_milli", 0))) + " EN", UITheme.ACCENT_LIP])
 	for i in rows.size():
 		if i > 0:
 			rv.add_child(_hdivider())
@@ -3422,8 +3568,10 @@ func _show_offline(payload: Dictionary) -> void:
 		rv.add_child(line)
 	body.add_child(receipt)
 
+	var cap_hours := int(summary.get("offline_cap_hours", int(content.balance.get("offline_cap_hours", 6))))
+	var eff_pct := int(summary.get("offline_efficiency_pct", int(content.balance.get("offline_efficiency_bps", 3500)) / 100))
 	if bool(summary.get("capped", false)):
-		body.add_child(_wrapped("Offline earnings cap at 24 real hours.", 18, UITheme.DIM))
+		body.add_child(_wrapped("Offline vault caps at %d real hours (%d%% rate)." % [cap_hours, eff_pct], 18, UITheme.MUTED))
 	if bool(summary.get("clock_anomaly", false)):
 		body.add_child(_wrapped("Device clock moved backwards; no offline progress granted.", 18, UITheme.CORAL))
 	for note in summary.get("delayed_notes", []):
@@ -4354,6 +4502,8 @@ func _flush_pending_modals() -> void:
 		var view := _pending_event_view
 		_pending_event_view = {}
 		_show_event(view)
+		return
+	_show_pending_event_if_any()
 
 
 func _capture_hud_snapshot() -> void:
@@ -4589,6 +4739,19 @@ func _show_life_over_modal(report: Dictionary) -> void:
 	rgrid.add_child(_legacy_stat_card("CAREER PEAK", str(report.get("peak_job", "Self-Employed")), UITheme.BLUE_TINT, UITheme.BLUE, UITheme.BLUE_LIP))
 	rgrid.add_child(_legacy_stat_card("EMPIRE BUILT", "%d biz · %d homes" % [int(report.get("businesses_owned", 0)), int(report.get("properties_owned", 0))], UITheme.PURPLE_TINT, UITheme.PURPLE, UITheme.PURPLE_LIP))
 	body.add_child(rgrid)
+
+	var lp_earned := int(report.get("lp_earned", 0))
+	var next_bonus := int(report.get("legacy_bonus_pct", 0))
+	if lp_earned > 0 or next_bonus > 0:
+		var lp_card := PanelContainer.new()
+		lp_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lp_card.add_theme_stylebox_override("panel", UITheme.toy_pill(UITheme.GOLD_TINT, UITheme.GOLD, 18, 16, 10, 4))
+		var lp_lbl := _label("★ +%d Legacy Points  ·  Next Life: +%d%% All Earnings" % [lp_earned, next_bonus], "H3")
+		lp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lp_lbl.add_theme_font_size_override("font_size", 18)
+		lp_lbl.add_theme_color_override("font_color", UITheme.ACCENT_DARK)
+		lp_card.add_child(lp_lbl)
+		body.add_child(lp_card)
 
 	var replay := _button("Live Another Life", "WorkButton", 86)
 	replay.pressed.connect(func():

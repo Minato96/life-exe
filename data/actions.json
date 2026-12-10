@@ -23,11 +23,11 @@
     "title": "Self-Study",
     "description": "Read, experiment, and sharpen your mind. No course fees required.",
     "icon": "book",
-    "energy_milli": 12000,
+    "energy_milli": 14000,
     "effects": {
       "attributes": {
-        "intelligence": 2,
-        "discipline": 1
+        "intelligence": 5,
+        "discipline": 2
       }
     }
   },
@@ -36,12 +36,12 @@
     "title": "Exercise",
     "description": "Move your body. Health is the one account you cannot borrow against.",
     "icon": "dumbbell",
-    "energy_milli": 14000,
+    "energy_milli": 16000,
     "effects": {
       "attributes": {
-        "health": 3,
-        "happiness": 1,
-        "discipline": 1
+        "health": 6,
+        "happiness": 3,
+        "discipline": 2
       }
     }
   },
@@ -50,16 +50,16 @@
     "title": "Network",
     "description": "Show up, shake hands, remember names. Costs a little; opens doors later.",
     "icon": "users",
-    "energy_milli": 12000,
+    "energy_milli": 14000,
     "cost_paise": 25000,
     "effects": {
       "attributes": {
-        "charisma": 2,
-        "reputation": 1,
-        "happiness": 1
+        "charisma": 5,
+        "reputation": 3,
+        "happiness": 2
       },
       "skills": {
-        "communication": 1
+        "communication": 2
       }
     }
   },
@@ -68,15 +68,15 @@
     "title": "Volunteer",
     "description": "Give a Saturday to something larger than your bank balance.",
     "icon": "heart",
-    "energy_milli": 12000,
+    "energy_milli": 14000,
     "cost_paise": 10000,
     "effects": {
       "attributes": {
-        "reputation": 3,
-        "happiness": 2
+        "reputation": 6,
+        "happiness": 4
       },
       "skills": {
-        "communication": 1
+        "communication": 2
       }
     }
   }

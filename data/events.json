@@ -848,5 +848,574 @@
         }
       }
     ]
+  },
+  {
+    "id": "chai_stall_tip",
+    "title": "The Chai-Wallah's Stock Tip",
+    "body": "Your neighborhood chai guy leans in while pouring your cutting chai and whispers a 'guaranteed' penny-stock tip.",
+    "icon": "coffee",
+    "weight": 11,
+    "trigger": {},
+    "choices": [
+      {
+        "text": "Bet ₹2,000 on his tip",
+        "description": "Either you double up in two weeks or you just funded his new kettle.",
+        "requirements": {
+          "cash_paise": 200000
+        },
+        "effects": {
+          "cash_paise": -200000,
+          "schedule": [
+            {
+              "days": 15,
+              "text": "The chai-wallah's penny stock actually popped! You cash out ₹5,000.",
+              "effects": {
+                "cash_paise": 500000,
+                "attributes": {
+                  "happiness": 4
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "text": "Ask him about business instead",
+        "description": "He sells 600 cups a day with zero VC funding. Listen closely.",
+        "effects": {
+          "attributes": {
+            "intelligence": 3,
+            "reputation": 2
+          }
+        }
+      },
+      {
+        "text": "Just enjoy the chai",
+        "description": "Extra ginger, zero financial advice.",
+        "effects": {
+          "attributes": {
+            "happiness": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "wifi_outage",
+    "title": "Wi-Fi Died Mid-Presentation",
+    "body": "Your router blinks an angry red right as the client asks for the Q3 numbers.",
+    "icon": "laptop",
+    "weight": 10,
+    "trigger": {
+      "has_job": true
+    },
+    "choices": [
+      {
+        "text": "Hotspot & wing it",
+        "description": "Tether to your phone and improvise like a founder on stage.",
+        "effects": {
+          "energy_milli": -8000,
+          "career_xp": 6,
+          "attributes": {
+            "charisma": 4
+          }
+        }
+      },
+      {
+        "text": "Blame 'bandwidth optimization'",
+        "description": "Say it with enough confidence and nobody asks follow-ups.",
+        "effects": {
+          "attributes": {
+            "creativity": 2,
+            "reputation": 2
+          }
+        }
+      },
+      {
+        "text": "Reschedule calmly",
+        "description": "Deep breath. Send a clean summary email instead.",
+        "effects": {
+          "attributes": {
+            "happiness": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "wedding_invite",
+    "title": "Third Cousin's Destination Wedding",
+    "body": "You haven't spoken since 2016, yet you're invited to a 3-day palace wedding with a 14-page dress code.",
+    "icon": "spark",
+    "weight": 9,
+    "trigger": {
+      "min_cash_paise": 500000
+    },
+    "choices": [
+      {
+        "text": "Go & network hard (₹5,000)",
+        "description": "Half the guest list owns businesses. The buffet is also elite.",
+        "requirements": {
+          "cash_paise": 500000
+        },
+        "effects": {
+          "cash_paise": -500000,
+          "attributes": {
+            "charisma": 6,
+            "reputation": 5,
+            "happiness": 4
+          }
+        }
+      },
+      {
+        "text": "Send a classy envelope (₹1,500)",
+        "description": "Polite, memorable, and you keep your weekend.",
+        "requirements": {
+          "cash_paise": 150000
+        },
+        "effects": {
+          "cash_paise": -150000,
+          "attributes": {
+            "reputation": 3
+          }
+        }
+      },
+      {
+        "text": "Fake a work deadline",
+        "description": "Stay home in sweatpants and actually get ahead.",
+        "effects": {
+          "attributes": {
+            "discipline": 2,
+            "happiness": -2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "gym_bro_bet",
+    "title": "The 30-Day Push-Up Bet",
+    "body": "A hyper-caffeinated acquaintance bets ₹1,000 you can't beat their plank record right here.",
+    "icon": "dumbbell",
+    "weight": 11,
+    "trigger": {},
+    "choices": [
+      {
+        "text": "Accept the challenge",
+        "description": "Your abs will file a complaint tomorrow, but ₹1,000 is ₹1,000.",
+        "effects": {
+          "energy_milli": -10000,
+          "cash_paise": 100000,
+          "attributes": {
+            "health": 5,
+            "discipline": 3
+          }
+        }
+      },
+      {
+        "text": "Spot them & laugh",
+        "description": "Keep the peace and make a gym buddy.",
+        "effects": {
+          "attributes": {
+            "happiness": 3,
+            "charisma": 2
+          }
+        }
+      },
+      {
+        "text": "Walk toward the smoothie bar",
+        "description": "Cardio is overrated anyway.",
+        "effects": {
+          "attributes": {
+            "happiness": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "office_fridge_thief",
+    "title": "The Lunchbox Bandit",
+    "body": "Someone ate your homemade biryani from the office fridge. Again. They even left the fork.",
+    "icon": "briefcase",
+    "weight": 10,
+    "trigger": {
+      "has_job": true
+    },
+    "choices": [
+      {
+        "text": "Leave a decoy ghost-pepper trap",
+        "description": "Chaotic justice. You'll hear the culprit from two floors away.",
+        "effects": {
+          "attributes": {
+            "happiness": 5,
+            "creativity": 3,
+            "reputation": -2
+          }
+        }
+      },
+      {
+        "text": "Host a 'mystery' Slack poll",
+        "description": "Turn petty crime into peak office comedy.",
+        "effects": {
+          "career_xp": 4,
+          "attributes": {
+            "charisma": 4
+          }
+        }
+      },
+      {
+        "text": "Order delivery & move on",
+        "description": "Treat yourself and protect your peace.",
+        "effects": {
+          "cash_paise": -50000,
+          "attributes": {
+            "happiness": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "side_hustle_viral_reel",
+    "title": "Accidental Viral Reel",
+    "body": "Your 12-second rant about terrible coffee just hit 180K views overnight. Your DMs are melting.",
+    "icon": "spark",
+    "weight": 10,
+    "trigger": {
+      "min_actions": 5
+    },
+    "choices": [
+      {
+        "text": "Drop a link to your services",
+        "description": "Strike while the algorithm is hot.",
+        "effects": {
+          "cash_paise": 400000,
+          "attributes": {
+            "reputation": 6
+          },
+          "skills": {
+            "marketing": 3
+          }
+        }
+      },
+      {
+        "text": "Post a humble follow-up",
+        "description": "Turn random strangers into genuine fans.",
+        "effects": {
+          "attributes": {
+            "charisma": 5,
+            "happiness": 4
+          }
+        }
+      },
+      {
+        "text": "Mute notifications & touch grass",
+        "description": "Log off before the comments get weird.",
+        "effects": {
+          "attributes": {
+            "health": 4,
+            "discipline": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "angel_elevator_pitch",
+    "title": "Stuck in an Elevator with an Investor",
+    "body": "The lift stalls between floors 7 and 8 with a famous angel investor staring at their watch.",
+    "icon": "chart",
+    "weight": 9,
+    "trigger": {
+      "min_cash_paise": 1000000
+    },
+    "choices": [
+      {
+        "text": "Deliver a 60-second pitch",
+        "description": "No slides, just pure conviction and crisp numbers.",
+        "effects": {
+          "energy_milli": -8000,
+          "attributes": {
+            "charisma": 5
+          },
+          "skills": {
+            "negotiation": 4
+          },
+          "schedule": [
+            {
+              "days": 10,
+              "text": "The elevator investor wires a ₹15,000 advisory retainer!",
+              "effects": {
+                "cash_paise": 1500000,
+                "attributes": {
+                  "reputation": 4
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "text": "Share spare mints & chat human-to-human",
+        "description": "Everyone pitches them. Nobody just asks how their day is.",
+        "effects": {
+          "attributes": {
+            "reputation": 6,
+            "happiness": 3
+          }
+        }
+      },
+      {
+        "text": "Inspect your shoes silently",
+        "description": "Zero risk, maximum awkwardness.",
+        "effects": {
+          "attributes": {
+            "happiness": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "tax_season_panic",
+    "title": "Shoebox of Unfiled Receipts",
+    "body": "Your accountant sends a single-word email with your receipt photo attached: 'Really?'",
+    "icon": "chart",
+    "weight": 9,
+    "trigger": {
+      "has_business": true
+    },
+    "choices": [
+      {
+        "text": "Hire a pro to clean it up (₹8,000)",
+        "description": "Expensive, spotless, and you sleep tonight.",
+        "requirements": {
+          "cash_paise": 800000
+        },
+        "effects": {
+          "cash_paise": -800000,
+          "business_reputation": 6,
+          "skills": {
+            "finance": 3
+          }
+        }
+      },
+      {
+        "text": "Pull an all-nighter with spreadsheets",
+        "description": "Three cups of coffee and a newfound respect for bookkeeping.",
+        "effects": {
+          "energy_milli": -18000,
+          "attributes": {
+            "discipline": 4
+          },
+          "skills": {
+            "finance": 4
+          }
+        }
+      },
+      {
+        "text": "Negotiate an extension",
+        "description": "Buy yourself breathing room.",
+        "effects": {
+          "attributes": {
+            "happiness": -2
+          },
+          "skills": {
+            "negotiation": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "intern_breaks_prod",
+    "title": "Intern Dropped the Live Database",
+    "body": "At 4:58 p.m. on a Friday, your newest hire whispers, 'So… how good are our backups?'",
+    "icon": "users",
+    "weight": 9,
+    "trigger": {
+      "has_business": true,
+      "employee_count_min": 1
+    },
+    "choices": [
+      {
+        "text": "Fix it together & mentor them",
+        "description": "They'll never make that mistake again — and they'll be fiercely loyal.",
+        "effects": {
+          "energy_milli": -12000,
+          "business_reputation": 5,
+          "skills": {
+            "leadership": 6
+          }
+        }
+      },
+      {
+        "text": "Call an emergency contractor (₹10,000)",
+        "description": "Back online in 40 minutes flat.",
+        "requirements": {
+          "cash_paise": 1000000
+        },
+        "effects": {
+          "cash_paise": -1000000,
+          "business_reputation": 3
+        }
+      },
+      {
+        "text": "Order pizza & laugh through the pain",
+        "description": "A war story the whole team will tell for years.",
+        "effects": {
+          "cash_paise": -150000,
+          "attributes": {
+            "happiness": 6,
+            "charisma": 3
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "neighbor_startup_rival",
+    "title": "Copycat Across the Street",
+    "body": "A rival opens across the block with your exact tagline — minus one vowel.",
+    "icon": "briefcase",
+    "weight": 9,
+    "trigger": {
+      "has_business": true
+    },
+    "choices": [
+      {
+        "text": "Launch a cheeky counter-campaign (₹6,000)",
+        "description": "Billboards, memes, and a reminder of who built it first.",
+        "requirements": {
+          "cash_paise": 600000
+        },
+        "effects": {
+          "cash_paise": -600000,
+          "business_reputation": 8,
+          "skills": {
+            "marketing": 4
+          }
+        }
+      },
+      {
+        "text": "Invite them for coffee & split the niche",
+        "description": "Turn a rival into a friendly neighbor.",
+        "effects": {
+          "attributes": {
+            "charisma": 5,
+            "reputation": 5
+          }
+        }
+      },
+      {
+        "text": "Ignore them & ship faster",
+        "description": "Imitation is free PR.",
+        "effects": {
+          "business_reputation": 3,
+          "attributes": {
+            "discipline": 4
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "midnight_street_food",
+    "title": "2 A.M. Street-Food Craving",
+    "body": "Your partner texts: 'Hypothetically, how fast can you put on shoes?'",
+    "icon": "heart",
+    "weight": 10,
+    "trigger": {
+      "relationship_active": true
+    },
+    "choices": [
+      {
+        "text": "Sprint out for chaat & kulfi (₹400)",
+        "description": "Empty streets, warm plates, unbeatable vibes.",
+        "requirements": {
+          "cash_paise": 40000
+        },
+        "effects": {
+          "cash_paise": -40000,
+          "energy_milli": -5000,
+          "affection": 8,
+          "attributes": {
+            "happiness": 5
+          }
+        }
+      },
+      {
+        "text": "Cook instant noodles together",
+        "description": "Midnight kitchen chaos beats any restaurant.",
+        "effects": {
+          "affection": 5,
+          "trust": 4,
+          "attributes": {
+            "happiness": 3
+          }
+        }
+      },
+      {
+        "text": "Promise brunch tomorrow",
+        "description": "Protect your sleep schedule, lose a few romance points.",
+        "effects": {
+          "affection": -2,
+          "attributes": {
+            "health": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "mentor_award_nomination",
+    "title": "Local '30 Under 30' Nomination",
+    "body": "A glossy city magazine wants to feature you — for a 'modest sponsorship fee.'",
+    "icon": "spark",
+    "weight": 8,
+    "trigger": {
+      "reputation_min": 35
+    },
+    "choices": [
+      {
+        "text": "Decline pay-to-play & write an honest essay",
+        "description": "Your candid post gets shared ten times more than the magazine.",
+        "effects": {
+          "attributes": {
+            "reputation": 8,
+            "happiness": 5,
+            "creativity": 4
+          }
+        }
+      },
+      {
+        "text": "Buy the glossy spread (₹15,000)",
+        "description": "Your mom frames it. Clients notice.",
+        "requirements": {
+          "cash_paise": 1500000
+        },
+        "effects": {
+          "cash_paise": -1500000,
+          "business_reputation": 10,
+          "attributes": {
+            "charisma": 4
+          }
+        }
+      },
+      {
+        "text": "Nominate your team instead",
+        "description": "Share the spotlight and watch morale soar.",
+        "effects": {
+          "attributes": {
+            "reputation": 6,
+            "happiness": 4
+          },
+          "skills": {
+            "leadership": 6
+          }
+        }
+      }
+    ]
   }
 ]

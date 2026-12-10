@@ -7,7 +7,7 @@ extends RefCounted
 
 const DAY_SECONDS := 86400
 const MAX_FEED := 30
-const MAX_EVENT_HISTORY := 40
+const MAX_EVENT_HISTORY := 8
 
 var content: ContentDB
 var economy: EconomyService
@@ -23,7 +23,7 @@ func _init(content_db: ContentDB, economy_service: EconomyService) -> void:
 # Lifecycle
 # ---------------------------------------------------------------------------
 
-func create_life(player_name: String, background_id: String, seed: int, now_unix: int) -> GameState:
+func create_life(player_name: String, background_id: String, seed: int, now_unix: int, prev_meta: Dictionary = {}) -> GameState:
 	var bg: Dictionary = content.background_by_id.get(background_id, {})
 	if bg.is_empty():
 		bg = content.backgrounds[0]
@@ -94,6 +94,8 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 			"peak_net_worth_paise": int(bg.get("cash_paise", 0)),
 			"peak_job_title": "",
 			"highest_rank_tier": 1,
+			"lp_awarded": false,
+			"lp_earned_this_life": 0,
 			"feed": [],
 		},
 		"world": {
@@ -103,20 +105,22 @@ func create_life(player_name: String, background_id: String, seed: int, now_unix
 			"event_history": [],
 			"event_attempt": 0,
 			"event_cooldown": 0,
+			"event_miss_streak": 0,
 			"pending_event": {},
 			"tutorial_seen": false,
 			"onboarding_step": 0,
 		},
 		"meta": {
-			"currency": "INR",
-			"sound": true,
-			"music": true,
-			"haptics": true,
-			"reduced_motion": false,
+			"currency": str(prev_meta.get("currency", "INR")),
+			"sound": bool(prev_meta.get("sound", true)),
+			"music": bool(prev_meta.get("music", true)),
+			"haptics": bool(prev_meta.get("haptics", true)),
+			"reduced_motion": bool(prev_meta.get("reduced_motion", false)),
 			"ledger": [],
 			"created_at_unix": now_unix,
 			"save_count": 0,
 			"goals": _new_goals(now_unix),
+			"legacy": _normalized_legacy(prev_meta.get("legacy", {})),
 		},
 		"clock": {
 			"last_tick_unix": now_unix,
@@ -215,6 +219,12 @@ func ensure_defaults(target: GameState) -> void:
 			run[key] = 0
 	if not run.has("highest_rank_tier"):
 		run["highest_rank_tier"] = 1
+	if not run.has("lp_awarded"):
+		run["lp_awarded"] = false
+	if not run.has("lp_earned_this_life"):
+		run["lp_earned_this_life"] = 0
+	if not run.has("shifts_today"):
+		run["shifts_today"] = 0
 	if not run.has("life_over"):
 		run["life_over"] = false
 	for skey in ["end_reason", "end_headline", "end_summary", "peak_job_title"]:
@@ -229,7 +239,7 @@ func ensure_defaults(target: GameState) -> void:
 		world["event_history"] = []
 	if not world.has("pending_event"):
 		world["pending_event"] = {}
-	for key in ["event_attempt", "event_cooldown", "sim_seconds"]:
+	for key in ["event_attempt", "event_cooldown", "event_miss_streak", "sim_seconds"]:
 		if not world.has(key):
 			world[key] = 0
 	if not world.has("onboarding_step"):
@@ -244,6 +254,7 @@ func ensure_defaults(target: GameState) -> void:
 		meta["ledger"] = []
 	if not meta.has("goals"):
 		meta["goals"] = _new_goals(int(Time.get_unix_time_from_system()))
+	meta["legacy"] = _normalized_legacy(meta.get("legacy", {}))
 	if clock.is_empty():
 		clock["last_tick_unix"] = int(Time.get_unix_time_from_system())
 	for key in ["income_remainder", "last_interest_day", "interest_remainder", "energy_remainder", "anomalies"]:
@@ -281,6 +292,8 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 	var capped := false
 	var delayed_notes: Array = []
 	var achievements: Array = []
+	var cap_hours := int(content.balance.get("offline_cap_hours", 6))
+	var eff_bps := int(content.balance.get("offline_efficiency_bps", 3500))
 	var summary := {
 		"elapsed_real_seconds": 0,
 		"elapsed_game_days": 0.0,
@@ -292,11 +305,16 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 		"property_rent_paise": 0,
 		"property_maintenance_paise": 0,
 		"savings_interest_paise": 0,
+		"offline_stipend_paise": 0,
+		"offline_stipend_label": "",
+		"offline_cap_hours": cap_hours,
+		"offline_efficiency_pct": eff_bps / 100,
 		"net_pending_paise": 0,
 		"energy_gained_milli": 0,
 		"delayed_notes": [],
 		"achievements": [],
 		"age": age_string(),
+		"offline_relevant": false,
 	}
 	if elapsed < 0:
 		anomaly = true
@@ -311,36 +329,77 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 		clock["last_tick_unix"] = now_unix
 		return summary
 
-	var cap_seconds := int(content.balance.get("offline_cap_hours", 24)) * 3600
+	var is_offline_gap := elapsed >= 60
+	var cap_seconds := cap_hours * 3600
 	if elapsed > cap_seconds:
 		capped = true
 		elapsed = cap_seconds
-	var seconds_per_day := maxi(1, int(content.balance.get("seconds_per_game_day", 60)))
-	var game_seconds: int = int(elapsed) * DAY_SECONDS / seconds_per_day
+
 	var old_energy := int(run.get("energy_milli", 0))
-	world["sim_seconds"] = int(world.get("sim_seconds", 0)) + game_seconds
-
-	# Regenerate energy from the same elapsed interval, with a persisted remainder.
-	var health := int(run.get("attributes", {}).get("health", 50))
-	var regen_base := int(content.balance.get("energy", {}).get("regen_base_milli_per_day", 8000))
-	var regen_health := int(content.balance.get("energy", {}).get("regen_per_health_milli", 40))
-	var regen_per_day: int = regen_base + regen_health * health
-	var energy_num: int = regen_per_day * game_seconds + int(clock.get("energy_remainder", 0))
-	var energy_gain: int = energy_num / DAY_SECONDS
-	clock["energy_remainder"] = energy_num % DAY_SECONDS
 	var max_energy := max_energy_milli(state)
-	run["energy_milli"] = mini(max_energy, old_energy + energy_gain)
-	summary["energy_gained_milli"] = int(run["energy_milli"]) - old_energy
+	var game_seconds := 0
 
-	# Business/property net profit and savings interest are the only passive cash.
-	var passive := economy.accrue_passive(state, game_seconds)
-	summary["business_revenue_paise"] = int(passive.get("business_revenue", 0))
-	summary["business_operating_paise"] = int(passive.get("business_operating", 0))
-	summary["wages_paise"] = int(passive.get("wages", 0))
-	summary["property_rent_paise"] = int(passive.get("property_rent", 0))
-	summary["property_maintenance_paise"] = int(passive.get("property_maintenance", 0))
-	summary["savings_interest_paise"] = int(passive.get("savings_interest", 0))
-	summary["net_pending_paise"] = int(passive.get("net", 0))
+	if not is_offline_gap:
+		# Active foreground tick: normal live clock, 100% passive accrual, normal energy regen.
+		var seconds_per_day := maxi(1, int(content.balance.get("seconds_per_game_day", 60)))
+		game_seconds = int(elapsed) * DAY_SECONDS / seconds_per_day
+		world["sim_seconds"] = int(world.get("sim_seconds", 0)) + game_seconds
+		var health := int(run.get("attributes", {}).get("health", 50))
+		var regen_base := int(content.balance.get("energy", {}).get("regen_base_milli_per_day", 8000))
+		var regen_health := int(content.balance.get("energy", {}).get("regen_per_health_milli", 40))
+		var regen_per_day: int = regen_base + regen_health * health
+		var energy_num: int = regen_per_day * game_seconds + int(clock.get("energy_remainder", 0))
+		var energy_gain: int = energy_num / DAY_SECONDS
+		clock["energy_remainder"] = energy_num % DAY_SECONDS
+		run["energy_milli"] = mini(max_energy, old_energy + energy_gain)
+		summary["energy_gained_milli"] = int(run["energy_milli"]) - old_energy
+
+		var passive := economy.accrue_passive(state, game_seconds)
+		summary["business_revenue_paise"] = int(passive.get("business_revenue", 0))
+		summary["business_operating_paise"] = int(passive.get("business_operating", 0))
+		summary["wages_paise"] = int(passive.get("wages", 0))
+		summary["property_rent_paise"] = int(passive.get("property_rent", 0))
+		summary["property_maintenance_paise"] = int(passive.get("property_maintenance", 0))
+		summary["savings_interest_paise"] = int(passive.get("savings_interest", 0))
+		summary["net_pending_paise"] = int(passive.get("net", 0))
+	else:
+		# Decoupled Offline Vault: ZERO silent aging (0 sim_seconds added!),
+		# full energy recharge in 30 real min, 6h @ 35% vault accrual + employed/hustle stipend.
+		var offline_energy_gain := max_energy * elapsed / 1800
+		run["energy_milli"] = mini(max_energy, old_energy + offline_energy_gain)
+		summary["energy_gained_milli"] = int(run["energy_milli"]) - old_energy
+
+		var offline_sec_per_day := maxi(60, int(content.balance.get("offline_seconds_per_game_day", 900)))
+		var vault_game_seconds: int = int(elapsed) * DAY_SECONDS * eff_bps / (offline_sec_per_day * 10000)
+		var passive := economy.accrue_passive(state, vault_game_seconds)
+		summary["business_revenue_paise"] = int(passive.get("business_revenue", 0))
+		summary["business_operating_paise"] = int(passive.get("business_operating", 0))
+		summary["wages_paise"] = int(passive.get("wages", 0))
+		summary["property_rent_paise"] = int(passive.get("property_rent", 0))
+		summary["property_maintenance_paise"] = int(passive.get("property_maintenance", 0))
+		summary["savings_interest_paise"] = int(passive.get("savings_interest", 0))
+		var net_total := int(passive.get("net", 0))
+
+		if economy.owned_business_count(state) == 0:
+			var job := current_job()
+			var stipend := 0
+			var stipend_label := ""
+			if not job.is_empty():
+				stipend = int(job.get("salary_paise_per_day", 0)) * eff_bps * elapsed / (10000 * 3600)
+				stipend_label = "Auto-Shift Stipend"
+			else:
+				var hr_rate := int(content.balance.get("offline_unemployed_stipend_paise_per_hour", 10000))
+				stipend = hr_rate * elapsed / 3600
+				stipend_label = "Side-Hustle Tips"
+			var lp_pct := legacy_bonus_pct()
+			if stipend > 0 and lp_pct > 0:
+				stipend = stipend * (100 + lp_pct) / 100
+			if stipend > 0:
+				economy.add_pending(state, stipend, stipend_label)
+				summary["offline_stipend_paise"] = stipend
+				summary["offline_stipend_label"] = stipend_label
+				net_total += stipend
+		summary["net_pending_paise"] = net_total
 
 	delayed_notes = _process_delayed_effects(state)
 	if elapsed >= maxi(60, summary_threshold_seconds) and state.world().get("pending_event", {}).is_empty() and int(state.world().get("event_cooldown", 0)) <= 0:
@@ -356,7 +415,9 @@ func advance_to(now_unix: int, summary_threshold_seconds: int = 60) -> Dictionar
 	summary["delayed_notes"] = delayed_notes
 	summary["achievements"] = achievements
 	summary["age"] = age_string()
-	summary["offline_relevant"] = elapsed >= summary_threshold_seconds
+	var min_show := mini(summary_threshold_seconds, int(content.balance.get("offline_summary_min_seconds", 300)))
+	var has_reward := int(summary["net_pending_paise"]) > 0 or int(summary["energy_gained_milli"]) > 0 or not delayed_notes.is_empty()
+	summary["offline_relevant"] = is_offline_gap and elapsed >= min_show and has_reward
 	return summary
 
 
@@ -412,6 +473,11 @@ func advance_day(now_unix: int) -> Dictionary:
 	if economy.cash(state) >= living_cost:
 		economy.spend_cash(state, living_cost, "Daily living expenses")
 		run["broke_days"] = 0
+	elif economy.savings(state) >= living_cost:
+		economy.withdraw_savings(state, living_cost)
+		economy.spend_cash(state, living_cost, "Daily living expenses (auto-covered from Savings)")
+		run["broke_days"] = 0
+		day_notes.append("Auto-covered %s bills from Savings" % format_inr(living_cost))
 	else:
 		run["liabilities_paise"] = int(run.get("liabilities_paise", 0)) + living_cost
 		run["broke_days"] = int(run.get("broke_days", 0)) + 1
@@ -459,7 +525,7 @@ func advance_day(now_unix: int) -> Dictionary:
 		if int(world.get("event_cooldown", 0)) > 0:
 			world["event_cooldown"] = maxi(0, int(world.get("event_cooldown", 0)) - 1)
 		if world.get("pending_event", {}).is_empty() and int(world.get("event_cooldown", 0)) <= 0:
-			var ev := _roll_event(4500)
+			var ev := _roll_event(4000)
 			if not ev.is_empty():
 				event_view = pending_event_view()
 
@@ -545,6 +611,9 @@ func perform_action(action_id: String, now_unix: int) -> Dictionary:
 		var s_pct := streak_bonus_pct()
 		if s_pct > 0:
 			earn = earn * (100 + s_pct) / 100
+		var lp_pct := legacy_bonus_pct()
+		if lp_pct > 0:
+			earn = earn * (100 + lp_pct) / 100
 		if int(state.run().get("actions_taken", 0)) >= 1 and _roll_lucky_break(14 + mini(10, int(state.run().get("streak_days", 0)) * 2)):
 			earn = earn * 2
 			lucky_break = true
@@ -567,6 +636,23 @@ func perform_action(action_id: String, now_unix: int) -> Dictionary:
 	return result
 
 
+func effective_shift_pay_paise() -> Dictionary:
+	var job := current_job()
+	if job.is_empty():
+		return {"base_pay": 0, "exec_bonus": 0, "total": 0}
+	var salary := int(job.get("salary_paise_per_day", 0))
+	var s_pct := streak_bonus_pct()
+	if s_pct > 0:
+		salary = salary * (100 + s_pct) / 100
+	var lp_pct := legacy_bonus_pct()
+	if lp_pct > 0:
+		salary = salary * (100 + lp_pct) / 100
+	var exec_bonus := 0
+	if economy.owned_business_count(state) >= 1:
+		exec_bonus = economy.passive_per_day(state) * 15 / 100
+	return {"base_pay": salary, "exec_bonus": exec_bonus, "total": salary + exec_bonus}
+
+
 func work_shift(now_unix: int) -> Dictionary:
 	if not state.world().get("pending_event", {}).is_empty():
 		return _failure("Resolve the current life event first.")
@@ -583,10 +669,9 @@ func work_shift(now_unix: int) -> Dictionary:
 		return _failure("Not enough energy for a shift.")
 	state.run()["energy_milli"] = int(state.run().get("energy_milli", 0)) - cost
 	state.run()["shifts_today"] = int(state.run().get("shifts_today", 0)) + 1
-	var salary := int(job.get("salary_paise_per_day", 0))
-	var streak_bonus_pct := streak_bonus_pct()
-	if streak_bonus_pct > 0:
-		salary = salary * (100 + streak_bonus_pct) / 100
+	var pay_info := effective_shift_pay_paise()
+	var salary := int(pay_info["total"])
+	var exec_bonus := int(pay_info["exec_bonus"])
 	var lucky_break := int(state.run().get("work_shifts", 0)) >= 1 and _roll_lucky_break(14 + mini(10, int(state.run().get("streak_days", 0)) * 2))
 	if lucky_break:
 		salary = salary * 3 / 2
@@ -612,11 +697,13 @@ func work_shift(now_unix: int) -> Dictionary:
 	if mood_delta != 0:
 		_change_attribute(state, "happiness", mood_delta)
 	_ensure_goal_period(state, now_unix)
-	var outcome := _complete_effort(state, now_unix, ("%sWorked as %s · +%s" % ["BONUS! " if lucky_break else "", str(job.get("title", "employee")), format_inr(salary)]), {"actions": 1, "work_shifts": 1})
+	var exec_note := (" (incl. +%s Exec Bonus)" % format_inr(exec_bonus)) if exec_bonus > 0 else ""
+	var outcome := _complete_effort(state, now_unix, ("%sWorked as %s · +%s%s" % ["BONUS! " if lucky_break else "", str(job.get("title", "employee")), format_inr(salary), exec_note]), {"actions": 1, "work_shifts": 1})
 	return {
 		"ok": true,
 		"lucky_break": lucky_break,
-		"message": ("%sShift complete. +" % ("BONUS SHIFT! " if lucky_break else "")) + format_inr(salary) + " · +%d career XP." % int(job.get("xp_gain", 0)),
+		"exec_bonus_paise": exec_bonus,
+		"message": ("%sShift complete. +" % ("BONUS SHIFT! " if lucky_break else "")) + format_inr(salary) + exec_note + " · +%d career XP." % int(job.get("xp_gain", 0)),
 		"event": outcome.get("event", {}),
 		"achievements": outcome.get("achievements", []),
 		"goals": outcome.get("goals", []),
@@ -683,7 +770,11 @@ func requirements_for_job(job_id: String) -> Dictionary:
 				var current := int(state.run().get("skills", {}).get(skill_id, 0))
 				if current < needed:
 					var skill_def: Dictionary = content.skill_by_id.get(skill_id, {})
-					missing.append("%s %d/%d" % [str(skill_def.get("name", skill_id)), current, needed])
+					var sk_name := str(skill_def.get("name", skill_id))
+					if ContentDB.REQUIRED_ATTRIBUTES.has(str(skill_id)):
+						missing.append("%s (Skill) %d/%d" % [sk_name, current, needed])
+					else:
+						missing.append("%s %d/%d" % [sk_name, current, needed])
 		elif key == "min_experience":
 			var xp := int(state.run().get("career", {}).get("career_xp", 0))
 			if xp < int(req[key]):
@@ -691,7 +782,10 @@ func requirements_for_job(job_id: String) -> Dictionary:
 		else:
 			var current_attr := int(state.run().get("attributes", {}).get(key, 0))
 			if current_attr < int(req[key]):
-				missing.append("%s %d/%d" % [_pretty_key(key), current_attr, int(req[key])])
+				if content.skill_by_id.has(str(key)):
+					missing.append("%s (Trait) %d/%d" % [_pretty_key(key), current_attr, int(req[key])])
+				else:
+					missing.append("%s %d/%d" % [_pretty_key(key), current_attr, int(req[key])])
 	return {"ok": missing.is_empty(), "missing": missing}
 
 
@@ -798,6 +892,7 @@ func buy_business(biz_id: String) -> Dictionary:
 		return _failure("Resolve the current life event first.")
 	var res := economy.buy_business(state, biz_id)
 	if res.get("ok", false):
+		state.world()["onboarding_step"] = 3
 		_feed(str(res.get("message", "Business acquired.")), "business")
 		res["achievements"] = _evaluate_achievements(state)
 		res["goals"] = []
@@ -911,8 +1006,43 @@ func pending_event_view() -> Dictionary:
 			"description": str(choice.get("description", "")),
 			"available": bool(req.get("ok", false)),
 			"reasons": req.get("reasons", []),
+			"affects": _choice_affects_tags(choice),
 		})
 	return {"id": event_id, "title": str(def.get("title", "Life Event")), "body": str(def.get("body", "")), "icon": str(def.get("icon", "spark")), "choices": choices}
+
+
+func _choice_affects_tags(choice: Dictionary) -> Array[String]:
+	var tags: Array[String] = []
+	var effects: Dictionary = choice.get("effects", {})
+	if effects.is_empty():
+		return tags
+	if effects.has("cash_paise"):
+		tags.append("Cash")
+	if effects.has("energy_milli"):
+		tags.append("Energy")
+	if effects.has("career_xp"):
+		tags.append("Career")
+	if effects.has("business_reputation"):
+		tags.append("Business")
+	if effects.has("affection") or effects.has("trust"):
+		tags.append("Love")
+	var attrs: Dictionary = effects.get("attributes", {}) if effects.get("attributes") is Dictionary else {}
+	if attrs.has("health") or effects.has("health"):
+		tags.append("Health")
+	if attrs.has("happiness") or effects.has("happiness"):
+		tags.append("Mood")
+	if attrs.has("reputation") or effects.has("reputation"):
+		tags.append("Rep")
+	for a in ["intelligence", "charisma", "discipline", "creativity"]:
+		if attrs.has(a) or effects.has(a):
+			if not tags.has("Traits"):
+				tags.append("Traits")
+			break
+	if effects.get("skills") is Dictionary and not (effects["skills"] as Dictionary).is_empty():
+		tags.append("Skills")
+	if effects.get("schedule") is Array and not (effects["schedule"] as Array).is_empty():
+		tags.append("Delayed")
+	return tags
 
 
 func resolve_event(choice_index: int, now_unix: int) -> Dictionary:
@@ -1042,8 +1172,17 @@ func _roll_event(chance_override_bps: int = -1) -> Dictionary:
 	var chance := base_chance
 	if chance_override_bps > 0 and base_chance > 0:
 		chance = maxi(base_chance, chance_override_bps)
+	var ftue_guaranteed := int(state.run().get("actions_taken", 0)) == 2 and int(state.run().get("event_count", 0)) == 0 and base_chance > 0
+	if ftue_guaranteed:
+		chance = 10000
+	elif base_chance > 0:
+		var pity_bps := int(world.get("event_miss_streak", 0)) * 1200
+		chance = mini(8500, chance + pity_bps)
 	if rng.randi_range(0, 9999) >= chance:
+		if base_chance > 0:
+			world["event_miss_streak"] = int(world.get("event_miss_streak", 0)) + 1
 		return {}
+	world["event_miss_streak"] = 0
 	var total_weight := 0
 	for event in eligible:
 		total_weight += maxi(1, int(event.get("weight", 10)))
@@ -1255,8 +1394,28 @@ func _record_goal_metric(target: GameState, metric: String, amount: int, now_uni
 	return completed
 
 
+func daily_income_reference() -> int:
+	if state == null:
+		return 50000
+	var passive := economy.passive_per_day(state)
+	var job_day := int(current_job().get("salary_paise_per_day", 0)) * 3
+	return maxi(passive, maxi(job_day, 50000))
+
+
+func scaled_goal_reward(goal: Dictionary, is_weekly: bool) -> int:
+	var base := int(goal.get("reward_paise", 0))
+	var ref := daily_income_reference()
+	var scaled := (ref * 3) if is_weekly else (ref * 15 / 10)
+	var reward := maxi(base, scaled)
+	var lp_pct := legacy_bonus_pct()
+	if lp_pct > 0:
+		reward = reward * (100 + lp_pct) / 100
+	return reward
+
+
 func _grant_goal(goal: Dictionary, period_label: String, completed: Array) -> void:
-	var reward := int(goal.get("reward_paise", 0))
+	var is_weekly := period_label.to_lower() == "weekly"
+	var reward := scaled_goal_reward(goal, is_weekly)
 	if reward > 0:
 		economy.earn_cash(state, reward, "%s goal: %s" % [period_label, str(goal.get("title", "Goal"))])
 	_feed("%s goal complete: %s (+%s)" % [period_label, str(goal.get("title", "Goal")), format_inr(reward)], "goal")
@@ -1268,14 +1427,14 @@ func goal_views(now_unix: int) -> Dictionary:
 	var goals: Dictionary = state.meta()["goals"]
 	var daily: Array = []
 	for goal in content.goals.get("daily", []):
-		daily.append(_goal_view(goal, goals.get("daily_counters", {}), goals.get("daily_claimed", [])))
+		daily.append(_goal_view(goal, goals.get("daily_counters", {}), goals.get("daily_claimed", []), false))
 	var weekly: Array = []
 	for goal in content.goals.get("weekly", []):
-		weekly.append(_goal_view(goal, goals.get("weekly_counters", {}), goals.get("weekly_claimed", [])))
+		weekly.append(_goal_view(goal, goals.get("weekly_counters", {}), goals.get("weekly_claimed", []), true))
 	return {"daily": daily, "weekly": weekly}
 
 
-func _goal_view(goal: Dictionary, counters: Dictionary, claimed: Array) -> Dictionary:
+func _goal_view(goal: Dictionary, counters: Dictionary, claimed: Array, is_weekly: bool = false) -> Dictionary:
 	var metric := str(goal.get("metric", ""))
 	return {
 		"id": str(goal.get("id", "")),
@@ -1284,7 +1443,7 @@ func _goal_view(goal: Dictionary, counters: Dictionary, claimed: Array) -> Dicti
 		"progress": mini(int(goal.get("target", 1)), int(counters.get(metric, 0))),
 		"target": int(goal.get("target", 1)),
 		"claimed": claimed.has(str(goal.get("id", ""))),
-		"reward_paise": int(goal.get("reward_paise", 0)),
+		"reward_paise": scaled_goal_reward(goal, is_weekly),
 	}
 
 
@@ -1669,13 +1828,65 @@ func retire_now() -> Dictionary:
 	return {"ok": true, "life_over": true, "legacy": legacy_report(), "message": "Retired!", "event": {}, "achievements": [], "goals": []}
 
 
+func legacy_bonus_pct(target: GameState = null) -> int:
+	var s := target if target != null else state
+	return economy.legacy_bonus_pct(s)
+
+
+func _normalized_legacy(raw: Variant) -> Dictionary:
+	var d: Dictionary = raw.duplicate(true) if raw is Dictionary else {}
+	if not d.has("legacy_points"):
+		d["legacy_points"] = 0
+	if not d.has("lifetime_lp_earned"):
+		d["lifetime_lp_earned"] = 0
+	if not d.has("lives_completed"):
+		d["lives_completed"] = 0
+	if not d.has("best_grade"):
+		d["best_grade"] = ""
+	if not d.has("best_net_worth_paise"):
+		d["best_net_worth_paise"] = 0
+	if not (d.get("ribbons_unlocked") is Array):
+		d["ribbons_unlocked"] = []
+	return d
+
+
+func _grade_rank(grade: String) -> int:
+	match grade:
+		"S": return 5
+		"A": return 4
+		"B": return 3
+		"C": return 2
+		"F": return 1
+		_: return 0
+
+
 func _trigger_life_over(reason: String, headline: String, summary: String) -> void:
-	_update_peaks()
+	_update_peaks(true)
 	var run := state.run()
 	run["life_over"] = true
 	run["end_reason"] = reason
 	run["end_headline"] = headline
 	run["end_summary"] = summary
+	if not bool(run.get("lp_awarded", false)):
+		var rep := legacy_report()
+		var peak_nw := int(rep.get("peak_net_worth_paise", 0))
+		var lp_earned := maxi(1, floori(sqrt(float(maxi(0, peak_nw)) / 1000000.0)) + int(rep.get("score", 0)) / 20)
+		var leg := _normalized_legacy(state.meta().get("legacy", {}))
+		leg["legacy_points"] = int(leg.get("legacy_points", 0)) + lp_earned
+		leg["lifetime_lp_earned"] = int(leg.get("lifetime_lp_earned", 0)) + lp_earned
+		leg["lives_completed"] = int(leg.get("lives_completed", 0)) + 1
+		if _grade_rank(str(rep.get("grade", ""))) > _grade_rank(str(leg.get("best_grade", ""))):
+			leg["best_grade"] = str(rep.get("grade", ""))
+		if peak_nw > int(leg.get("best_net_worth_paise", 0)):
+			leg["best_net_worth_paise"] = peak_nw
+		var ribbons: Array = leg.get("ribbons_unlocked", [])
+		var rib := str(rep.get("ribbon", ""))
+		if not rib.is_empty() and not ribbons.has(rib):
+			ribbons.append(rib)
+		leg["ribbons_unlocked"] = ribbons
+		state.meta()["legacy"] = leg
+		run["lp_awarded"] = true
+		run["lp_earned_this_life"] = lp_earned
 	_feed("LIFE COMPLETE: %s — %s" % [headline, summary], "event")
 
 
@@ -1695,6 +1906,86 @@ func _update_peaks(silent: bool = false) -> String:
 			_feed("★ RANK UP: You are now a %s!" % str(r.get("title", "")), "achievement")
 			return str(r.get("title", ""))
 	return ""
+
+
+func preview_legacy_points() -> Dictionary:
+	if state == null:
+		return {"lp_earned": 0, "total_lp_after": 0, "bonus_pct_after": 0, "grade": "F", "ribbon": "Cautionary Tale"}
+	var rep := legacy_report()
+	var peak_nw := int(rep.get("peak_net_worth_paise", 0))
+	var lp := maxi(1, floori(sqrt(float(maxi(0, peak_nw)) / 1000000.0)) + int(rep.get("score", 0)) / 20)
+	var cur := int(state.meta().get("legacy", {}).get("legacy_points", 0))
+	var total_after := cur + lp
+	return {
+		"lp_earned": lp,
+		"total_lp_after": total_after,
+		"bonus_pct_after": mini(500, total_after * 5),
+		"grade": str(rep.get("grade", "C")),
+		"ribbon": str(rep.get("ribbon", "Honest Grind")),
+	}
+
+
+func partner_dialogue() -> String:
+	if state == null:
+		return ""
+	var run := state.run()
+	var rel: Dictionary = run.get("relationship", {})
+	if not bool(rel.get("active", false)):
+		return ""
+	var stage := clampi(int(rel.get("stage", 0)), 0, 3)
+	var affection := int(rel.get("affection", 0))
+	var days_since_rel := life_days() - int(rel.get("last_interaction_day", life_days()))
+	var rot := life_days() + int(run.get("actions_taken", 0))
+
+	if days_since_rel >= 2:
+		var neglect_lines := [
+			"\"Three unread memes and zero coffee dates? I'm starting to think your spreadsheet loves you more.\"",
+			"\"Hey stranger! Remember me? I'm the one who steals your fries.\"",
+			"\"No pressure, but my coffee cup has been suspiciously lonely the last couple days.\"",
+		]
+		return neglect_lines[rot % neglect_lines.size()]
+
+	if economy.owned_business_count(state) >= 1 and affection >= 50 and rot % 3 == 0:
+		var proud_lines := [
+			"\"Look at you running a real business — just promise you'll still split street momos with me.\"",
+			"\"I walked past your place earlier and smiled like a proud parent. Don't let it go to your head.\"",
+			"\"Big boss energy lately! Drinks are on the founder tonight, right?\"",
+		]
+		return proud_lines[(rot / 3) % proud_lines.size()]
+
+	match stage:
+		0:
+			var s0 := [
+				"\"Honestly, you're way funnier than I expected when we first said hi.\"",
+				"\"Still thinking about that random joke you made earlier. Coffee sometime?\"",
+				"\"My friends asked who I've been texting so much. I plead the fifth.\"",
+				"\"You've got good energy — let's grab street food before the week vanishes.\"",
+			]
+			return s0[rot % s0.size()]
+		1:
+			var s1 := [
+				"\"Hanging out with you is easily the best part of my week.\"",
+				"\"You're officially my favorite person to complain about traffic with.\"",
+				"\"I saved you the corner seat at our café. Don't make me guard it for nothing.\"",
+				"\"Somehow two hours with you always feels like ten minutes.\"",
+			]
+			return s1[rot % s1.size()]
+		2:
+			var s2 := [
+				"\"I caught myself grinning at my phone again. Totally your fault.\"",
+				"\"Let's sneak out for late-night kulfi and pretend we have zero deadlines tomorrow.\"",
+				"\"Everything feels a little lighter when you're in my corner.\"",
+				"\"You + me + questionable street chaat = undefeated combo.\"",
+			]
+			return s2[rot % s2.size()]
+		_:
+			var s3 := [
+				"\"Whatever empire you build, I'm just glad we're building a life together.\"",
+				"\"Still my favorite teammate after all these days. Ready for tomorrow?\"",
+				"\"Home isn't the address — it's coming back to you at the end of a long shift.\"",
+				"\"From day one to now, I'd still pick you every single time.\"",
+			]
+			return s3[rot % s3.size()]
 
 
 func legacy_report() -> Dictionary:
@@ -1737,6 +2028,8 @@ func legacy_report() -> Dictionary:
 		grade = "C"
 		ribbon = "Honest Grind"
 
+	var leg := _normalized_legacy(state.meta().get("legacy", {}))
+	var total_lp := int(leg.get("legacy_points", 0))
 	return {
 		"grade": grade,
 		"ribbon": ribbon,
@@ -1752,6 +2045,11 @@ func legacy_report() -> Dictionary:
 		"properties_owned": props,
 		"rank_title": str(life_rank().get("title", "Broke Teen")),
 		"achievements_count": ach_count,
+		"lp_earned": int(run.get("lp_earned_this_life", 0)),
+		"total_lp": total_lp,
+		"legacy_bonus_pct": mini(500, total_lp * 5),
+		"lives_completed": int(leg.get("lives_completed", 0)),
+		"best_grade": str(leg.get("best_grade", "")),
 	}
 
 
@@ -1769,30 +2067,30 @@ func _action_flavor(action_id: String, earn: int, lucky: bool) -> String:
 			return lines[idx]
 		"self_study":
 			var lines := [
-				"Fell into a focused 2-hour study groove (+2 Intel, +1 Disc).",
-				"Read a sharp chapter and scribbled notes on your wall (+2 Intel).",
-				"Practiced hard problems until everything clicked (+2 Intel, +1 Disc).",
+				"Fell into a focused 2-hour study groove (+5 Intel, +2 Disc).",
+				"Read a sharp chapter and scribbled notes on your wall (+5 Intel, +2 Disc).",
+				"Practiced hard problems until everything clicked (+5 Intel, +2 Disc).",
 			]
 			return lines[idx]
 		"exercise":
 			var lines := [
-				"Crushed a twilight 5K run along the boulevard (+3 Health, +1 Mood).",
-				"Hit the gym hard — your mind feels clear again (+3 Health, +1 Mood).",
-				"Sweated out the week's stress with a full workout (+3 Health).",
+				"Crushed a twilight 5K run along the boulevard (+6 Health, +3 Mood).",
+				"Hit the gym hard — your mind feels clear again (+6 Health, +3 Mood).",
+				"Sweated out the week's stress with a full workout (+6 Health, +3 Mood).",
 			]
 			return lines[idx]
 		"network":
 			var lines := [
-				"Met sharp founders at a rooftop mixer (+2 Charisma, +1 Rep).",
-				"Traded stories over coffee with someone connected (+2 Charisma).",
-				"Worked the room and left three strong impressions (+2 Charisma, +1 Rep).",
+				"Met sharp founders at a rooftop mixer (+5 Charisma, +3 Rep).",
+				"Traded stories over coffee with someone connected (+5 Charisma, +3 Rep).",
+				"Worked the room and left three strong impressions (+5 Charisma, +3 Rep).",
 			]
 			return lines[idx]
 		"volunteer":
 			var lines := [
-				"Spent the afternoon helping out at the neighborhood drive (+3 Rep, +2 Mood).",
-				"Pitched in for a local cause — people remembered your name (+3 Rep).",
-				"Gave back to the block and walked home smiling (+3 Rep, +2 Mood).",
+				"Spent the afternoon helping out at the neighborhood drive (+6 Rep, +4 Mood).",
+				"Pitched in for a local cause — people remembered your name (+6 Rep, +4 Mood).",
+				"Gave back to the block and walked home smiling (+6 Rep, +4 Mood).",
 			]
 			return lines[idx]
 	return _pretty_key(action_id)

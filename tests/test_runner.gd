@@ -36,6 +36,8 @@ func _run() -> void:
 	_test_goal_reset()
 	_test_bounded_ledger()
 	_test_advance_day()
+	_test_iteration1_retention()
+	_test_iteration2_polish()
 	print("")
 	if failed == 0:
 		print("RESULT: PASS — %d checks passed" % passed)
@@ -60,7 +62,7 @@ func _test_content() -> void:
 	_check(db.career_path_order.size() == 6, "6 career paths")
 	_check(db.careers.size() == 18, "18 career roles")
 	_check(db.businesses.size() == 3, "3 businesses")
-	_check(db.events.size() == 20, "20 events")
+	_check(db.events.size() == 32, "32 events")
 	_check(db.achievements.size() >= 10, "at least 10 achievements")
 	_check(db.achievements.size() == 14, "14 achievements")
 	_check(db.backgrounds.size() == 4, "4 starting origins")
@@ -247,7 +249,9 @@ func _test_offline_cap_and_idempotency() -> void:
 	state.clock()["last_tick_unix"] = now_base
 	state.run()["pending_income_paise"] = 0
 	var s1 := sim.advance_to(now_base + 86400 * 2)
-	_check(bool(s1["capped"]), "48h offline capped at 24h")
+	_check(bool(s1["capped"]), "48h offline capped at 6h")
+	_check(int(s1["elapsed_real_seconds"]) == 6 * 3600, "offline cap settles exactly 6 real hours")
+	_check(sim.life_days() == 0, "offline gap adds 0 silent aging days")
 	var pending1 := econ.pending(state)
 	_check(pending1 > 0, "capped offline pays once")
 	var s2 := sim.advance_to(now_base + 86400 * 2)
@@ -263,6 +267,17 @@ func _test_offline_cap_and_idempotency() -> void:
 	var s3 := sim2.advance_to(now_base + 86400 * 3)
 	_check(s3["capped"], "over-cap interval flagged")
 	_check(econ2.pending(state2) == pending1, "cap produces deterministic identical payout")
+	# Employed offline stipend when owning 0 businesses
+	var t3 := _new_engine()
+	var sim3: SimulationEngine = t3["sim"]
+	var state3: GameState = t3["state"]
+	sim3.take_job("service_barista")
+	state3.clock()["last_tick_unix"] = now_base
+	state3.run()["pending_income_paise"] = 0
+	var s4 := sim3.advance_to(now_base + 36000) # 10h away
+	_check(sim3.life_days() == 0, "10h sleep adds 0 aging days")
+	_check(int(s4["offline_stipend_paise"]) == 147000, "Barista 6h @ 35%% stipend is ₹1,470, got %d" % int(s4["offline_stipend_paise"]))
+	_check(bool(s4["offline_relevant"]), "Welcome Back triggers after 10h sleep with stipend")
 
 
 func _test_savings_and_properties() -> void:
@@ -273,7 +288,8 @@ func _test_savings_and_properties() -> void:
 	state.run()["savings_paise"] = 10000000
 	state.clock()["last_tick_unix"] = now_base
 	state.clock()["last_interest_day"] = 0
-	sim.advance_to(now_base + 60 * 365)
+	state.world()["sim_seconds"] = 365 * SimulationEngine.DAY_SECONDS
+	econ.accrue_passive(state, SimulationEngine.DAY_SECONDS)
 	_check(econ.pending(state) >= 790000, "one year of 8%% savings interest accrued, got %d" % econ.pending(state))
 	state.run()["cash_paise"] = 100000000
 	var prop := sim.buy_property("studio")
@@ -488,6 +504,129 @@ func _test_advance_day() -> void:
 	_check(bool(collapse_res.get("life_over", false)) and sim.is_life_over(), "second day at 0 health triggers Game Over")
 	var legacy := sim.legacy_report()
 	_check(["S", "A", "B", "C", "F"].has(str(legacy.get("grade", ""))), "legacy_report assigns valid S-F grade")
+
+
+func _test_iteration1_retention() -> void:
+	# 1. Legacy Points prestige carryover & permanent earnings multiplier
+	var t := _new_engine(501)
+	var econ: EconomyService = t["econ"]
+	var sim: SimulationEngine = t["sim"]
+	var state: GameState = t["state"]
+	state.run()["cash_paise"] = 10000000 # ₹1L
+	sim.retire_now()
+	var rep := sim.legacy_report()
+	_check(int(rep.get("lp_earned", 0)) >= 1, "retiring awards >= 1 Legacy Point")
+	var carried_meta := state.meta().duplicate(true)
+	var state2 := sim.create_life("Heir", "ordinary", 502, now_base, carried_meta)
+	var lp := int(state2.meta().get("legacy", {}).get("legacy_points", 0))
+	_check(lp == int(rep.get("total_lp", 0)) and lp >= 1, "Legacy Points persist into new_life")
+	sim.take_job("service_barista")
+	var before_cash := econ.cash(state2)
+	sim.work_shift(now_base)
+	var earned := econ.cash(state2) - before_cash
+	var expected_min := 70000 * (100 + lp * 5) / 100
+	_check(earned >= expected_min, "Legacy bonus boosts Barista shift pay (+%d%%): got %d" % [lp * 5, earned])
+
+	# 2. Career -> Business +20% synergy & Income-Scaled Goals (1.5x / 3x)
+	var t2 := _new_engine(503)
+	var econ2: EconomyService = t2["econ"]
+	var sim2: SimulationEngine = t2["sim"]
+	var s2: GameState = t2["state"]
+	s2.run()["cash_paise"] = 50000000
+	econ2.buy_business(s2, "freelance_agency")
+	var base_net := econ2.business_net_for(db.business_by_id["freelance_agency"], s2.run()["businesses"]["freelance_agency"], s2)
+	s2.run()["career"]["job_id"] = "creative_junior"
+	_check(econ2.has_career_synergy(s2, "freelance_agency"), "creative job grants Freelance Agency synergy")
+	var syn_net := econ2.business_net_for(db.business_by_id["freelance_agency"], s2.run()["businesses"]["freelance_agency"], s2)
+	_check(syn_net == base_net * 120 / 100, "career synergy adds exactly +20%% business net (%d -> %d)" % [base_net, syn_net])
+	var gv := sim2.goal_views(now_base)
+	var daily_r := int(gv["daily"][0]["reward_paise"])
+	var weekly_r := int(gv["weekly"][0]["reward_paise"])
+	_check(daily_r >= sim2.daily_income_reference() * 15 / 10, "daily goal reward scales to 1.5x daily income")
+	_check(weekly_r >= sim2.daily_income_reference() * 3, "weekly goal reward scales to 3.0x daily income")
+
+	# 3. Event pity timer, FTUE action #2 trigger, pool recycling & Reigns affects tags
+	var t3 := _new_engine(504)
+	var sim3: SimulationEngine = t3["sim"]
+	var s3: GameState = t3["state"]
+	db.balance["events"]["chance_bps"] = 3000
+	s3.run()["energy_milli"] = 100000
+	sim3.perform_action("self_study", now_base)
+	s3.run()["energy_milli"] = 100000
+	sim3.perform_action("self_study", now_base)
+	var pev := sim3.pending_event_view()
+	_check(not pev.is_empty(), "FTUE guarantees first Turning Point by action #2")
+	_check(pev.get("choices", [])[0].has("affects"), "Turning Point choice exposes Reigns-style affects tags")
+	db.balance["events"]["chance_bps"] = 0
+
+
+func _test_iteration2_polish() -> void:
+	# 1. preview_legacy_points() read-only preview
+	var t := _new_engine(601)
+	var econ: EconomyService = t["econ"]
+	var sim: SimulationEngine = t["sim"]
+	var s: GameState = t["state"]
+	s.run()["cash_paise"] = 15000000 # ₹1.5L
+	var prev := sim.preview_legacy_points()
+	_check(int(prev.get("lp_earned", 0)) >= 1 and not sim.is_life_over(), "preview_legacy_points returns >=1 LP without ending life")
+
+	# 2. Savings auto-covers daily living bills (0 debt, 0 broke_days)
+	var t2 := _new_engine(602)
+	var econ2: EconomyService = t2["econ"]
+	var sim2: SimulationEngine = t2["sim"]
+	var s2: GameState = t2["state"]
+	s2.run()["cash_paise"] = 0
+	s2.run()["savings_paise"] = 500000 # ₹5,000 in savings
+	var adv := sim2.advance_day(now_base + 60)
+	_check(int(s2.run().get("liabilities_paise", 0)) == 0, "savings auto-covers daily bills with 0 debt")
+	_check(int(s2.run().get("broke_days", 0)) == 0, "savings auto-cover keeps broke_days at 0")
+	_check(econ2.savings(s2) == 485000, "savings deducted ₹150 living cost cleanly")
+	_check(str(adv.get("message", "")).find("Auto-covered") != -1, "morning note reports auto-covered savings")
+
+	# 3. buy_business() completes onboarding_step = 3
+	var t3 := _new_engine(603)
+	var sim3: SimulationEngine = t3["sim"]
+	var s3: GameState = t3["state"]
+	s3.world()["onboarding_step"] = 1
+	s3.run()["cash_paise"] = 5000000
+	var bres := sim3.buy_business("freelance_agency")
+	_check(bool(bres.get("ok", false)) and int(s3.world().get("onboarding_step", 0)) == 3, "buy_business auto-completes onboarding_step to 3")
+
+	# 4. (Trait) vs (Skill) disambiguation in requirements_for_job()
+	var t4 := _new_engine(604)
+	var sim4: SimulationEngine = t4["sim"]
+	var s4: GameState = t4["state"]
+	s4.run()["attributes"]["creativity"] = 10
+	s4.run()["skills"]["creativity"] = 5
+	var req := sim4.requirements_for_job("creative_director")
+	var req_str := ", ".join(req.get("missing", []))
+	_check(req_str.find("Creativity (Trait)") != -1 and req_str.find("Creativity (Skill)") != -1, "requirements_for_job disambiguates Creativity (Trait) vs (Skill): " + req_str)
+
+	# 5. partner_dialogue() context-aware quotes
+	var t5 := _new_engine(605)
+	var sim5: SimulationEngine = t5["sim"]
+	var s5: GameState = t5["state"]
+	sim5.relationship_action("meet", now_base)
+	var q_fresh := sim5.partner_dialogue()
+	_check(not q_fresh.is_empty(), "partner_dialogue returns warm stage quote")
+	s5.world()["sim_seconds"] = SimulationEngine.DAY_SECONDS * 3
+	s5.run()["relationship"]["last_interaction_day"] = 0
+	var q_neglect := sim5.partner_dialogue()
+	_check(not q_neglect.is_empty() and q_neglect != q_fresh, "partner_dialogue shifts on neglect")
+
+	# 6. Executive Dividend (+15% of passive_per_day) on Work Shift when owning >= 1 business
+	var t6 := _new_engine(606)
+	var econ6: EconomyService = t6["econ"]
+	var sim6: SimulationEngine = t6["sim"]
+	var s6: GameState = t6["state"]
+	s6.run()["cash_paise"] = 5000000
+	sim6.take_job("service_barista")
+	var pay_no_biz := int(sim6.effective_shift_pay_paise().get("total", 0))
+	sim6.buy_business("freelance_agency")
+	var pay_with_biz := sim6.effective_shift_pay_paise()
+	var expected_exec := econ6.passive_per_day(s6) * 15 / 100
+	_check(int(pay_with_biz.get("exec_bonus", 0)) == expected_exec and expected_exec > 0, "Executive Dividend adds +15%% passive_per_day (%d)" % expected_exec)
+	_check(int(pay_with_biz.get("total", 0)) == pay_no_biz + expected_exec, "total shift pay includes Executive Dividend")
 
 
 func _clean_test_dir() -> void:

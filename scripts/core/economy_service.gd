@@ -6,8 +6,34 @@ extends RefCounted
 
 const DAY_SECONDS := 86400
 const LEDGER_LIMIT := 100
+const CAREER_BUSINESS_SYNERGY := {
+	"freelance_agency": ["creative", "entrepreneurship"],
+	"retail_store": ["service", "business", "finance"],
+	"software_startup": ["technology", "entrepreneurship", "finance"],
+}
 
 var content: ContentDB
+
+
+func legacy_bonus_pct(state: GameState) -> int:
+	if state == null:
+		return 0
+	var lp := int(state.meta().get("legacy", {}).get("legacy_points", 0))
+	return clampi(lp * 5, 0, 500)
+
+
+func has_career_synergy(state: GameState, biz_id: String) -> bool:
+	if state == null:
+		return false
+	var job_id := str(state.run().get("career", {}).get("job_id", ""))
+	if job_id.is_empty():
+		return false
+	var job: Dictionary = content.career_by_id.get(job_id, {})
+	var path_id := str(job.get("path_id", ""))
+	if path_id.is_empty():
+		return false
+	var paths: Array = CAREER_BUSINESS_SYNERGY.get(biz_id, [])
+	return paths.has(path_id)
 
 
 func _init(content_db: ContentDB) -> void:
@@ -98,9 +124,15 @@ func passive_rates(state: GameState) -> Dictionary:
 		var biz_state: Dictionary = state.run().get("businesses", {}).get(biz_id, {})
 		if not bool(biz_state.get("owned", false)):
 			continue
-		business_revenue += business_revenue_for(biz_def, biz_state)
-		business_operating += business_operating_for(biz_def, biz_state)
-		wages += employee_wages_for(biz_def, biz_state)
+		var rev := business_revenue_for(biz_def, biz_state, state)
+		var ops := business_operating_for(biz_def, biz_state)
+		var emp_w := employee_wages_for(biz_def, biz_state)
+		var base_net := rev - ops - emp_w
+		if base_net > 0 and has_career_synergy(state, biz_id):
+			rev += base_net * 20 / 100
+		business_revenue += rev
+		business_operating += ops
+		wages += emp_w
 	for prop_def in content.properties:
 		var prop_id := str(prop_def.get("id", ""))
 		if bool(state.run().get("properties", {}).get(prop_id, {}).get("owned", false)):
@@ -115,11 +147,14 @@ func passive_rates(state: GameState) -> Dictionary:
 	}
 
 
-func business_net_for(def: Dictionary, biz_state: Dictionary) -> int:
-	return business_revenue_for(def, biz_state) - business_operating_for(def, biz_state) - employee_wages_for(def, biz_state)
+func business_net_for(def: Dictionary, biz_state: Dictionary, state: GameState = null) -> int:
+	var net := business_revenue_for(def, biz_state, state) - business_operating_for(def, biz_state) - employee_wages_for(def, biz_state)
+	if state != null and net > 0 and has_career_synergy(state, str(def.get("id", ""))):
+		net = net * 120 / 100
+	return net
 
 
-func business_revenue_for(def: Dictionary, biz_state: Dictionary) -> int:
+func business_revenue_for(def: Dictionary, biz_state: Dictionary, state: GameState = null) -> int:
 	if not bool(biz_state.get("owned", false)):
 		return 0
 	var total := int(def.get("base_revenue_paise_per_day", 0))
@@ -132,7 +167,11 @@ func business_revenue_for(def: Dictionary, biz_state: Dictionary) -> int:
 		total += int(emp.get("revenue_bonus_paise_per_day", 0))
 	# Reputation is demand: it scales gross revenue, not operating costs.
 	var reputation := clampi(int(biz_state.get("reputation", 0)), 0, 100)
-	return total * (100 + reputation) / 100
+	var gross := total * (100 + reputation) / 100
+	var lp_pct := legacy_bonus_pct(state)
+	if lp_pct > 0:
+		gross = gross * (100 + lp_pct) / 100
+	return gross
 
 
 func business_operating_for(def: Dictionary, biz_state: Dictionary) -> int:
